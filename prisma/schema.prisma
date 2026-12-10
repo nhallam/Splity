@@ -58,9 +58,13 @@ model Expense {
   date               DateTime
   createdAt          DateTime          @default(now())
   createdById        String?
+  // Set when a settle-up closed the period this expense belonged to.
+  // Nullable so `prisma db push` upgrades existing databases in place.
+  settledAt          DateTime?
   shares             ExpenseShare[]
 
   @@index([date])
+  @@index([settledAt])
   @@index([payerId])
   @@index([categoryId])
   @@index([recurringExpenseId])
@@ -88,7 +92,9 @@ model Settlement {
   currency  String   @default("USD")
   date      DateTime
   note      String?
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
+  // Set when this payment became part of a closed (fully settled) period.
+  settledAt DateTime?
 }
 
 // Legacy global key-value store from the single-household era. Kept as the

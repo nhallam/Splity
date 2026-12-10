@@ -61,7 +61,7 @@ export function BalancesPanel() {
             ? "You are owed overall"
             : myNet && myNet.net < 0
               ? "You owe overall"
-              : "All settled up"}
+              : "All settled up ✅"}
         </p>
       </div>
 

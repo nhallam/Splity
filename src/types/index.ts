@@ -37,6 +37,7 @@ export type Expense = {
   date: string;
   createdAt: string;
   createdById: string | null;
+  settledAt: string | null;
   payer?: User;
   category?: Category | null;
   shares?: ExpenseShare[];
@@ -67,6 +68,7 @@ export type Settlement = {
   date: string;
   note: string | null;
   createdAt: string;
+  settledAt: string | null;
   from?: User;
   to?: User;
 };

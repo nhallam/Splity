@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import clsx from "clsx";
 import { api } from "@/lib/api-client";
-import { ExpenseCard } from "@/components/ExpenseCard";
+import { ExpenseList } from "@/components/ExpenseList";
 import type { Category, Expense, User } from "@/types";
 
 export default function ExpensesPage() {
@@ -115,13 +115,7 @@ export default function ExpensesPage() {
       ) : items.length === 0 ? (
         <p className="text-sm text-neutral-500">No expenses match the filters.</p>
       ) : (
-        <ul className="space-y-2">
-          {items.map((e) => (
-            <li key={e.id}>
-              <ExpenseCard expense={e} />
-            </li>
-          ))}
-        </ul>
+        <ExpenseList expenses={items} />
       )}
 
       {cursor && (

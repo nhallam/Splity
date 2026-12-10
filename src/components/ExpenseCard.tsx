@@ -11,12 +11,15 @@ export function ExpenseCard({ expense }: { expense: Expense }) {
   const myShare = expense.shares?.find((s) => s.userId === currentId);
   const payerIsMe = expense.payerId === currentId;
 
+  const settled = Boolean(expense.settledAt);
+
   let myLine = "";
   if (payerIsMe && myShare) {
     const lent = expense.amount - myShare.amount;
-    myLine = lent > 0 ? `You lent ${formatMoney(lent)}` : "You paid for yourself";
+    if (lent > 0) myLine = `You lent ${formatMoney(lent)}`;
+    else myLine = "You paid for yourself";
   } else if (myShare) {
-    myLine = `You owe ${formatMoney(myShare.amount)}`;
+    myLine = `You ${settled ? "owed" : "owe"} ${formatMoney(myShare.amount)}`;
   } else {
     myLine = "Not involved";
   }
@@ -24,7 +27,10 @@ export function ExpenseCard({ expense }: { expense: Expense }) {
   return (
     <Link
       href={`/expenses/${expense.id}`}
-      className="card block p-4 transition-colors hover:bg-neutral-50"
+      className={
+        "card block p-4 transition-colors hover:bg-neutral-50" +
+        (settled ? " bg-neutral-50/60 opacity-60" : "")
+      }
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
@@ -37,6 +43,11 @@ export function ExpenseCard({ expense }: { expense: Expense }) {
             <p className="truncate font-medium">
               {expense.note || expense.category?.name || "Expense"}
             </p>
+            {settled && (
+              <span className="shrink-0 rounded-full bg-neutral-200/70 px-2 py-0.5 text-[10px] font-medium text-neutral-600">
+                Paid ✓
+              </span>
+            )}
           </div>
           <p className="mt-0.5 truncate text-sm text-neutral-500">
             {expense.payer?.name ?? "Unknown"} paid · {formatDateShort(expense.date)}
