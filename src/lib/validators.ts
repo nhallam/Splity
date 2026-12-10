@@ -34,6 +34,19 @@ export const mergeUserSchema = z.object({
   intoId: z.string().min(1),
 });
 
+// Default split for new expenses: integer share weights per user
+// (e.g. a couple counts as 2, a single person as 1). Empty = equal split.
+export const splitDefaultSchema = z
+  .object({
+    weights: z.record(z.string().min(1), z.number().int().min(0).max(99)),
+  })
+  .refine(
+    (d) =>
+      Object.keys(d.weights).length === 0 ||
+      Object.values(d.weights).some((w) => w > 0),
+    { message: "At least one share must be positive.", path: ["weights"] },
+  );
+
 export const createCategorySchema = z.object({
   name: z.string().trim().min(1).max(30),
   icon: z.string().trim().max(8).optional(),

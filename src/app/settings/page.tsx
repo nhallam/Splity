@@ -41,16 +41,27 @@ export default function SettingsPage() {
   const [rentSaving, setRentSaving] = useState(false);
   const [rentStatus, setRentStatus] = useState<string | null>(null);
 
+  const [splitWeights, setSplitWeights] = useState<Record<string, string>>({});
+  const [splitSaving, setSplitSaving] = useState(false);
+  const [splitStatus, setSplitStatus] = useState<string | null>(null);
+
   const refresh = () => {
     Promise.all([
       api.get<User[]>("/api/users"),
       api.get<Category[]>("/api/categories"),
       api.get<RentConfig>("/api/rent-config"),
       api.get<Household[]>("/api/households"),
-    ]).then(([u, c, r, h]) => {
+      api
+        .get<{ weights: Record<string, number> }>("/api/split-default")
+        .then((r) => r.weights)
+        .catch(() => ({}) as Record<string, number>),
+    ]).then(([u, c, r, h, w]) => {
       setUsers(u);
       setCategories(c);
       setHouseholds(h);
+      setSplitWeights(
+        Object.fromEntries(u.map((user) => [user.id, String(w[user.id] ?? 1)])),
+      );
       setRent(r);
       setRentTotalInput(r.totalCents ? (r.totalCents / 100).toFixed(2) : "");
       const shareSum = Object.values(r.shares).reduce((s, n) => s + n, 0);
@@ -184,6 +195,28 @@ export default function SettingsPage() {
       setRentStatus(e instanceof Error ? e.message : "Failed to save rent.");
     } finally {
       setRentSaving(false);
+    }
+  };
+
+  const saveSplitDefault = async () => {
+    setSplitStatus(null);
+    const weights: Record<string, number> = {};
+    for (const u of users) {
+      const n = parseInt(splitWeights[u.id] ?? "", 10);
+      weights[u.id] = Number.isFinite(n) && n >= 0 ? n : 0;
+    }
+    if (!Object.values(weights).some((w) => w > 0)) {
+      setSplitStatus("At least one share must be positive.");
+      return;
+    }
+    setSplitSaving(true);
+    try {
+      await api.put("/api/split-default", { weights });
+      setSplitStatus("Saved.");
+    } catch (e) {
+      setSplitStatus(e instanceof Error ? e.message : "Failed to save.");
+    } finally {
+      setSplitSaving(false);
     }
   };
 
@@ -488,6 +521,66 @@ export default function SettingsPage() {
             Saved: {formatMoney(rent.totalCents)}/mo.
           </p>
         )}
+      </section>
+
+      <section className="card p-5">
+        <h2 className="mb-1 text-lg font-semibold">Default expense split</h2>
+        <p className="mb-4 text-sm text-neutral-600">
+          New expenses start with this split (as &ldquo;Shares&rdquo;). Give a
+          couple 2 and a single person 1; you can still change the split on
+          any expense.
+        </p>
+        <ul className="mb-3 space-y-2">
+          {users.map((u) => {
+            const w = parseInt(splitWeights[u.id] ?? "", 10);
+            const weight = Number.isFinite(w) && w >= 0 ? w : 0;
+            const total = users.reduce((s, x) => {
+              const n = parseInt(splitWeights[x.id] ?? "", 10);
+              return s + (Number.isFinite(n) && n >= 0 ? n : 0);
+            }, 0);
+            return (
+              <li key={u.id} className="flex items-center gap-3">
+                <span className="flex-1 truncate text-sm font-medium">{u.name}</span>
+                <input
+                  className="input w-20 py-1"
+                  type="number"
+                  step="1"
+                  min="0"
+                  inputMode="numeric"
+                  value={splitWeights[u.id] ?? ""}
+                  onChange={(e) =>
+                    setSplitWeights((s) => ({ ...s, [u.id]: e.target.value }))
+                  }
+                />
+                <span className="w-16 text-right text-sm text-neutral-500">
+                  {total > 0 && weight > 0
+                    ? `${((weight / total) * 100).toFixed(1)}%`
+                    : "—"}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={saveSplitDefault}
+            disabled={splitSaving}
+          >
+            {splitSaving ? "Saving…" : "Save default split"}
+          </button>
+          {splitStatus && (
+            <span
+              className={clsx(
+                "text-sm",
+                splitStatus === "Saved." ? "text-green-600" : "text-red-600",
+              )}
+            >
+              {splitStatus}
+            </span>
+          )}
+        </div>
       </section>
 
       <RecurringEditor users={users} categories={categories} />
