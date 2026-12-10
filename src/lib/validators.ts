@@ -98,6 +98,10 @@ export const expenseFilterSchema = z.object({
   to: z.coerce.date().optional(),
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
+  settled: z
+    .enum(["true", "false"])
+    .transform((v) => v === "true")
+    .optional(),
 });
 
 export const BP_TOTAL = 10000;

@@ -24,6 +24,9 @@ export async function GET(req: Request) {
         { shares: { some: { userId: filter.userId } } },
       ];
     }
+    if (filter.settled !== undefined) {
+      where.settledAt = filter.settled ? { not: null } : null;
+    }
     if (filter.from || filter.to) {
       where.date = {
         ...(filter.from && { gte: filter.from }),

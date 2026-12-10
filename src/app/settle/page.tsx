@@ -7,7 +7,7 @@ import { api } from "@/lib/api-client";
 import { useCurrentUserId } from "@/lib/identity";
 import { toCents, formatMoney } from "@/lib/money";
 import { formatDate, todayISO } from "@/lib/format";
-import type { Settlement, SimplifiedTransfer, User } from "@/types";
+import type { Expense, Settlement, SimplifiedTransfer, User } from "@/types";
 
 export default function SettlePage() {
   const router = useRouter();
@@ -23,16 +23,22 @@ export default function SettlePage() {
   const [note, setNote] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [hasOutstanding, setHasOutstanding] = useState(false);
 
   useEffect(() => {
     Promise.all([
       api.get<User[]>("/api/users"),
       api.get<SimplifiedTransfer[]>("/api/balances/simplified"),
       api.get<Settlement[]>("/api/settlements"),
-    ]).then(([u, t, s]) => {
+      api
+        .get<{ items: Expense[] }>("/api/expenses?limit=1&settled=false")
+        .then((r) => r.items.length > 0)
+        .catch(() => false),
+    ]).then(([u, t, s, outstanding]) => {
       setUsers(u);
       setTransfers(t);
       setHistory(s);
+      setHasOutstanding(outstanding);
       if (currentId) setFromId(currentId);
     });
   }, [currentId]);
@@ -57,18 +63,40 @@ export default function SettlePage() {
 
     setSubmitting(true);
     try {
-      await api.post("/api/settlements", {
-        fromId,
-        toId,
-        amount: cents,
-        currency: "USD",
-        date: new Date(date).toISOString(),
-        note: note || null,
-      });
-      router.push("/");
+      const res = await api.post<{ closedPeriod?: boolean; settledExpenses?: number }>(
+        "/api/settlements",
+        {
+          fromId,
+          toId,
+          amount: cents,
+          currency: "USD",
+          date: new Date(date).toISOString(),
+          note: note || null,
+        },
+      );
+      router.push(
+        res.closedPeriod && res.settledExpenses
+          ? `/?settled=${res.settledExpenses}`
+          : "/",
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to record payment.");
     } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const closeBooks = async () => {
+    setError(null);
+    setSubmitting(true);
+    try {
+      const res = await api.post<{ settledExpenses: number }>(
+        "/api/settlements/close",
+        {},
+      );
+      router.push(res.settledExpenses ? `/?settled=${res.settledExpenses}` : "/");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to settle.");
       setSubmitting(false);
     }
   };
@@ -96,6 +124,28 @@ export default function SettlePage() {
               </li>
             ))}
           </ul>
+          {transfers.length === 1 && (
+            <p className="mt-3 text-xs text-neutral-500">
+              Paying this settles everything — all current expenses will be marked
+              as paid ✓
+            </p>
+          )}
+        </div>
+      )}
+
+      {transfers.length === 0 && hasOutstanding && (
+        <div className="card p-4">
+          <p className="text-sm text-neutral-700">
+            Balances are even, but some expenses are still marked unpaid.
+          </p>
+          <button
+            type="button"
+            className="btn-secondary mt-3 w-full"
+            onClick={closeBooks}
+            disabled={submitting}
+          >
+            {submitting ? "Settling…" : "Mark everything as settled"}
+          </button>
         </div>
       )}
 
@@ -190,7 +240,13 @@ export default function SettlePage() {
           <h2 className="mb-2 text-lg font-semibold">Payment history</h2>
           <ul className="space-y-2">
             {history.map((s) => (
-              <li key={s.id} className="card flex items-center justify-between p-4">
+              <li
+                key={s.id}
+                className={
+                  "card flex items-center justify-between p-4" +
+                  (s.settledAt ? " opacity-60" : "")
+                }
+              >
                 <div>
                   <p className="font-medium">
                     {s.from?.name ?? "?"} → {s.to?.name ?? "?"}

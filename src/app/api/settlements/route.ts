@@ -3,6 +3,7 @@ import { ZodError } from "zod";
 import { prisma } from "@/lib/prisma";
 import { createSettlementSchema } from "@/lib/validators";
 import { handleZod, jsonError, resolveHouseholdId } from "@/lib/api-helpers";
+import { closePeriodIfSettled } from "@/lib/settle";
 
 export async function GET(req: Request) {
   const householdId = await resolveHouseholdId(req);
@@ -28,7 +29,25 @@ export async function POST(req: Request) {
         note: input.note ?? null,
       },
     });
-    return NextResponse.json(settlement, { status: 201 });
+
+    // If this payment brings the whole household to zero, close the books:
+    // everything outstanding gets marked as settled.
+    const payer = await prisma.user.findUnique({
+      where: { id: input.fromId },
+      select: { householdId: true },
+    });
+    const closed = payer?.householdId
+      ? await closePeriodIfSettled(payer.householdId)
+      : null;
+
+    return NextResponse.json(
+      {
+        ...settlement,
+        closedPeriod: closed !== null,
+        settledExpenses: closed?.settledExpenses ?? 0,
+      },
+      { status: 201 },
+    );
   } catch (e) {
     if (e instanceof ZodError) return handleZod(e);
     return jsonError("Failed to record settlement.", 500);

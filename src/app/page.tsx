@@ -4,18 +4,29 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api-client";
 import { BalancesPanel } from "@/components/BalancesPanel";
-import { ExpenseCard } from "@/components/ExpenseCard";
+import { ExpenseList } from "@/components/ExpenseList";
 import { ThisMonthsBills } from "@/components/ThisMonthsBills";
 import type { Expense } from "@/types";
 
 export default function HomePage() {
   const [expenses, setExpenses] = useState<Expense[] | null>(null);
+  const [settledBanner, setSettledBanner] = useState<number | null>(null);
 
   useEffect(() => {
     api
       .get<{ items: Expense[] }>("/api/expenses?limit=10")
       .then((r) => setExpenses(r.items))
       .catch(() => setExpenses([]));
+  }, []);
+
+  useEffect(() => {
+    // One-time celebration after a settle-up redirects here with ?settled=N.
+    const params = new URLSearchParams(window.location.search);
+    const n = Number(params.get("settled"));
+    if (Number.isInteger(n) && n > 0) {
+      setSettledBanner(n);
+      window.history.replaceState(null, "", "/");
+    }
   }, []);
 
   return (
@@ -26,6 +37,13 @@ export default function HomePage() {
           Add expense
         </Link>
       </header>
+
+      {settledBanner !== null && (
+        <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+          🎉 All settled up — {settledBanner} expense{settledBanner === 1 ? "" : "s"}{" "}
+          marked as paid.
+        </div>
+      )}
 
       <BalancesPanel />
 
@@ -45,13 +63,7 @@ export default function HomePage() {
             No expenses yet. Add one to get started.
           </p>
         ) : (
-          <ul className="space-y-2">
-            {expenses.map((e) => (
-              <li key={e.id}>
-                <ExpenseCard expense={e} />
-              </li>
-            ))}
-          </ul>
+          <ExpenseList expenses={expenses} />
         )}
       </section>
     </main>
