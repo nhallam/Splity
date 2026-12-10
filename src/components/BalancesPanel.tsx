@@ -85,32 +85,6 @@ export function BalancesPanel() {
           ))}
         </div>
       )}
-
-      {nets.length > 0 && (
-        <details className="card p-5">
-          <summary className="cursor-pointer text-sm font-medium text-neutral-600">
-            Full house balances
-          </summary>
-          <ul className="mt-3 space-y-1 text-sm">
-            {nets.map((n) => (
-              <li key={n.userId} className="flex justify-between">
-                <span>{n.name}</span>
-                <span
-                  className={
-                    n.net > 0
-                      ? "text-green-600"
-                      : n.net < 0
-                        ? "text-red-600"
-                        : "text-neutral-500"
-                  }
-                >
-                  {formatSigned(n.net)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
     </div>
   );
 }
