@@ -54,11 +54,37 @@ type Props = {
   users: User[];
   categories: Category[];
   existing?: Expense;
+  /** Saved per-household share weights; new expenses start in "shares" mode with these. */
+  defaultWeights?: Record<string, number>;
   onSaved: (expense: Expense) => void;
   onCancel?: () => void;
 };
 
-export function ExpenseForm({ users, categories, existing, onSaved, onCancel }: Props) {
+function initialSplit(
+  users: User[],
+  defaultWeights?: Record<string, number>,
+): { mode: SplitMode; participants: ParticipantState[] } {
+  const participants = initParticipants(users);
+  const hasDefault =
+    defaultWeights && Object.values(defaultWeights).some((w) => w > 0);
+  if (!hasDefault) return { mode: "equal", participants };
+  return {
+    mode: "shares",
+    participants: participants.map((p) => ({
+      ...p,
+      shares: String(defaultWeights[p.userId] ?? 1),
+    })),
+  };
+}
+
+export function ExpenseForm({
+  users,
+  categories,
+  existing,
+  defaultWeights,
+  onSaved,
+  onCancel,
+}: Props) {
   const [currentId] = useCurrentUserId();
 
   const [values, setValues] = useState<FormValues>(() =>
@@ -71,8 +97,7 @@ export function ExpenseForm({ users, categories, existing, onSaved, onCancel }: 
           note: "",
           date: todayISO(),
           receiptUrl: null,
-          mode: "equal",
-          participants: initParticipants(users),
+          ...initialSplit(users, defaultWeights),
         },
   );
 

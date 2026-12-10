@@ -10,10 +10,16 @@ export const createUserSchema = z.object({
   name: nameSchema,
 });
 
+export const MIN_HOUSEHOLD_SIZE = 2;
+export const MAX_HOUSEHOLD_SIZE = 6;
+
 export const createHouseholdSchema = z
   .object({
     name: nameSchema.optional(),
-    names: z.array(nameSchema).length(3, "Enter all three names."),
+    names: z
+      .array(nameSchema)
+      .min(MIN_HOUSEHOLD_SIZE, "Enter at least two names.")
+      .max(MAX_HOUSEHOLD_SIZE, `At most ${MAX_HOUSEHOLD_SIZE} housemates.`),
   })
   .refine((d) => new Set(d.names).size === d.names.length, {
     message: "Names must be unique.",
@@ -23,6 +29,23 @@ export const createHouseholdSchema = z
 export const updateUserSchema = z.object({
   name: nameSchema,
 });
+
+export const mergeUserSchema = z.object({
+  intoId: z.string().min(1),
+});
+
+// Default split for new expenses: integer share weights per user
+// (e.g. a couple counts as 2, a single person as 1). Empty = equal split.
+export const splitDefaultSchema = z
+  .object({
+    weights: z.record(z.string().min(1), z.number().int().min(0).max(99)),
+  })
+  .refine(
+    (d) =>
+      Object.keys(d.weights).length === 0 ||
+      Object.values(d.weights).some((w) => w > 0),
+    { message: "At least one share must be positive.", path: ["weights"] },
+  );
 
 export const createCategorySchema = z.object({
   name: z.string().trim().min(1).max(30),
@@ -78,23 +101,11 @@ export const expenseFilterSchema = z.object({
 });
 
 export const BP_TOTAL = 10000;
-export const RENT_BP_TOTAL = BP_TOTAL;
 
 const sharesBpSchema = z.record(
   z.string().min(1),
   z.number().int().nonnegative().max(BP_TOTAL),
 );
-
-export const rentConfigSchema = z
-  .object({
-    totalCents: z.number().int().nonnegative(),
-    shares: sharesBpSchema,
-    defaultPayerId: z.string().min(1).nullable(),
-  })
-  .refine(
-    (d) => Object.values(d.shares).reduce((s, n) => s + n, 0) === BP_TOTAL,
-    { message: "Percentages must add up to 100%.", path: ["shares"] },
-  );
 
 export const recurringExpenseSchema = z
   .object({
@@ -117,5 +128,4 @@ export const updateRecurringExpenseSchema = recurringExpenseSchema;
 
 export type CreateExpenseInput = z.infer<typeof createExpenseSchema>;
 export type CreateSettlementInput = z.infer<typeof createSettlementSchema>;
-export type RentConfigInput = z.infer<typeof rentConfigSchema>;
 export type RecurringExpenseInput = z.infer<typeof recurringExpenseSchema>;

@@ -5,8 +5,6 @@ import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import {
   HomeIcon,
-  ReceiptIcon,
-  PlusIcon,
   HandshakeIcon,
   SettingsIcon,
 } from "./icons";
@@ -16,8 +14,6 @@ type NavIcon = ComponentType<SVGProps<SVGSVGElement> & { size?: number }>;
 
 const ITEMS: { href: string; label: string; icon: NavIcon }[] = [
   { href: "/", label: "Home", icon: HomeIcon },
-  { href: "/expenses", label: "Feed", icon: ReceiptIcon },
-  { href: "/expenses/new", label: "Add", icon: PlusIcon },
   { href: "/settle", label: "Settle", icon: HandshakeIcon },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
 ];

@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api-client";
 import { BalancesPanel } from "@/components/BalancesPanel";
 import { ExpenseCard } from "@/components/ExpenseCard";
-import { RentCard } from "@/components/RentCard";
 import { ThisMonthsBills } from "@/components/ThisMonthsBills";
 import type { Expense } from "@/types";
 
@@ -29,8 +28,6 @@ export default function HomePage() {
       </header>
 
       <BalancesPanel />
-
-      <RentCard />
 
       <ThisMonthsBills />
 
