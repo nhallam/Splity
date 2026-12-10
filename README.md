@@ -1,6 +1,6 @@
 # Housemate Expense Tracker
 
-A private Splitwise for small households (2–6 housemates; a couple sharing money can be one entry). Record shared purchases, see who owes whom, and settle up. Multiple households can live side by side — each keeps its own housemates, expenses, rent config and recurring bills, so when the lineup changes you start a fresh household without losing the old one's history.
+A private Splitwise for small households (2–6 housemates; a couple sharing money can be one entry). Record shared purchases, see who owes whom, and settle up. Multiple households can live side by side — each keeps its own housemates, expenses and recurring bills, so when the lineup changes you start a fresh household without losing the old one's history.
 
 ## Stack
 

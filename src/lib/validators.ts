@@ -101,23 +101,11 @@ export const expenseFilterSchema = z.object({
 });
 
 export const BP_TOTAL = 10000;
-export const RENT_BP_TOTAL = BP_TOTAL;
 
 const sharesBpSchema = z.record(
   z.string().min(1),
   z.number().int().nonnegative().max(BP_TOTAL),
 );
-
-export const rentConfigSchema = z
-  .object({
-    totalCents: z.number().int().nonnegative(),
-    shares: sharesBpSchema,
-    defaultPayerId: z.string().min(1).nullable(),
-  })
-  .refine(
-    (d) => Object.values(d.shares).reduce((s, n) => s + n, 0) === BP_TOTAL,
-    { message: "Percentages must add up to 100%.", path: ["shares"] },
-  );
 
 export const recurringExpenseSchema = z
   .object({
@@ -140,5 +128,4 @@ export const updateRecurringExpenseSchema = recurringExpenseSchema;
 
 export type CreateExpenseInput = z.infer<typeof createExpenseSchema>;
 export type CreateSettlementInput = z.infer<typeof createSettlementSchema>;
-export type RentConfigInput = z.infer<typeof rentConfigSchema>;
 export type RecurringExpenseInput = z.infer<typeof recurringExpenseSchema>;
