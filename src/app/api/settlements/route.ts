@@ -1,9 +1,11 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { ZodError } from "zod";
 import { prisma } from "@/lib/prisma";
 import { createSettlementSchema } from "@/lib/validators";
 import { handleZod, jsonError, resolveHouseholdId } from "@/lib/api-helpers";
 import { closePeriodIfSettled } from "@/lib/settle";
+import { settlementNotification } from "@/lib/notifications";
+import { actingDeviceId, notifyHousehold } from "@/lib/push";
 
 export async function GET(req: Request) {
   const householdId = await resolveHouseholdId(req);
@@ -32,13 +34,42 @@ export async function POST(req: Request) {
 
     // If this payment brings the whole household to zero, close the books:
     // everything outstanding gets marked as settled.
-    const payer = await prisma.user.findUnique({
-      where: { id: input.fromId },
-      select: { householdId: true },
-    });
-    const closed = payer?.householdId
-      ? await closePeriodIfSettled(payer.householdId)
-      : null;
+    const [payer, payee] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: input.fromId },
+        select: { householdId: true, name: true },
+      }),
+      prisma.user.findUnique({
+        where: { id: input.toId },
+        select: { name: true },
+      }),
+    ]);
+    const householdId = payer?.householdId ?? null;
+    const closed = householdId ? await closePeriodIfSettled(householdId) : null;
+
+    if (householdId) {
+      const exceptDeviceId = actingDeviceId(req);
+      after(() =>
+        notifyHousehold({
+          householdId,
+          exceptDeviceId,
+          payloadFor: (userId) =>
+            settlementNotification(
+              {
+                id: settlement.id,
+                amount: settlement.amount,
+                currency: settlement.currency,
+                fromId: settlement.fromId,
+                fromName: payer?.name ?? "Someone",
+                toId: settlement.toId,
+                toName: payee?.name ?? "someone",
+                closedPeriod: closed !== null,
+              },
+              userId,
+            ),
+        }),
+      );
+    }
 
     return NextResponse.json(
       {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { api } from "@/lib/api-client";
 import {
@@ -8,6 +8,7 @@ import {
   readCurrentHouseholdId,
   writeCurrentHouseholdId,
 } from "@/lib/identity";
+import { syncPush } from "@/lib/push-client";
 import type { Household } from "@/types";
 import { IdentityPicker } from "./IdentityPicker";
 
@@ -49,6 +50,16 @@ export function AppBootstrap({ children }: { children: React.ReactNode }) {
       })
       .finally(() => setChecked(true));
   }, [pathname, router]);
+
+  // Keep this device's notification registration pointed at whoever is
+  // signed in on it; re-checked on navigation, sent only when it changes.
+  const syncedUserId = useRef<string | null>(null);
+  useEffect(() => {
+    const uid = readCurrentUserId();
+    if (!uid || uid === syncedUserId.current) return;
+    syncedUserId.current = uid;
+    void syncPush(uid);
+  }, [pathname]);
 
   if (!checked) {
     return (

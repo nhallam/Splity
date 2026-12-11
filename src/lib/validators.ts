@@ -133,3 +133,22 @@ export const updateRecurringExpenseSchema = recurringExpenseSchema;
 export type CreateExpenseInput = z.infer<typeof createExpenseSchema>;
 export type CreateSettlementInput = z.infer<typeof createSettlementSchema>;
 export type RecurringExpenseInput = z.infer<typeof recurringExpenseSchema>;
+
+export const pushSubscribeSchema = z.object({
+  userId: z.string().min(1),
+  subscription: z.object({
+    endpoint: z.string().url().max(2000),
+    keys: z.object({
+      p256dh: z.string().min(1).max(500),
+      auth: z.string().min(1).max(500),
+    }),
+  }),
+});
+
+export const pushUnsubscribeSchema = z.object({
+  endpoint: z.string().url().max(2000),
+});
+
+export const pushTestSchema = z.object({
+  deviceId: z.string().min(1),
+});

@@ -30,6 +30,7 @@ model User {
   paymentsFrom      Settlement[]       @relation("from")
   paymentsTo        Settlement[]       @relation("to")
   recurringDefaults RecurringExpense[] @relation("recurringDefaultPayer")
+  pushSubscriptions PushSubscription[]
 
   @@unique([householdId, name])
   @@index([householdId])
@@ -97,9 +98,23 @@ model Settlement {
   settledAt DateTime?
 }
 
-// Legacy global key-value store from the single-household era. Kept as the
-// source for the lazy migration; new per-household values live in
-// HouseholdSetting.
+// One row per phone/browser that turned notifications on. Several devices can
+// belong to the same housemate (e.g. a couple sharing one entry).
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// Global key-value store. Holds the legacy single-household rent rows (the
+// source for the lazy migration) and app-wide values such as the push
+// signing keys; per-household values live in HouseholdSetting.
 model Setting {
   key   String @id
   value String

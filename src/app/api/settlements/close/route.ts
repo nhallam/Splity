@@ -1,6 +1,8 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { jsonError, resolveHouseholdId } from "@/lib/api-helpers";
 import { closePeriodIfSettled } from "@/lib/settle";
+import { periodClosedNotification } from "@/lib/notifications";
+import { actingDeviceId, notifyHousehold } from "@/lib/push";
 
 /**
  * Close the books without a payment. Only succeeds when everyone already
@@ -14,5 +16,14 @@ export async function POST(req: Request) {
   if (!closed) {
     return jsonError("Balances aren't at zero yet, so nothing was settled.", 409);
   }
+  const exceptDeviceId = actingDeviceId(req);
+  after(() =>
+    notifyHousehold({
+      householdId,
+      exceptDeviceId,
+      payloadFor: () => periodClosedNotification(closed.settledExpenses),
+    }),
+  );
+
   return NextResponse.json({ closedPeriod: true, ...closed });
 }

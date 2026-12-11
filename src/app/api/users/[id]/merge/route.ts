@@ -144,6 +144,11 @@ export async function POST(req: Request, { params }: Ctx) {
         }
       }
 
+      await tx.pushSubscription.updateMany({
+        where: { userId: from.id },
+        data: { userId: into.id },
+      });
+
       await tx.user.delete({ where: { id: from.id } });
     });
 
