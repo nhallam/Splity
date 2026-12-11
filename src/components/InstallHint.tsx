@@ -70,7 +70,7 @@ export function InstallHint() {
   if (!installEvent && !showIOSHint) return null;
 
   return (
-    <div className="fixed inset-x-3 bottom-24 z-40 mx-auto max-w-md rounded-xl border border-neutral-200 bg-white p-4 shadow-lg">
+    <div className="above-bottom-nav fixed z-40 mx-auto max-w-md rounded-xl border border-neutral-200 bg-white p-4 shadow-lg">
       <div className="flex items-start gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icon.svg" alt="" className="h-10 w-10 shrink-0 rounded-lg" />
