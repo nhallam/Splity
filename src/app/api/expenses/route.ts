@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { ZodError } from "zod";
 import { prisma } from "@/lib/prisma";
 import { createExpenseSchema, expenseFilterSchema } from "@/lib/validators";
@@ -8,6 +8,8 @@ import {
   requireUserId,
   resolveHouseholdId,
 } from "@/lib/api-helpers";
+import { expenseNotification } from "@/lib/notifications";
+import { actingDeviceId, notifyHousehold } from "@/lib/push";
 
 export async function GET(req: Request) {
   try {
@@ -85,6 +87,33 @@ export async function POST(req: Request) {
         include: { shares: true, payer: true, category: true },
       });
     });
+
+    const householdId = expense.payer.householdId;
+    if (householdId) {
+      const exceptDeviceId = actingDeviceId(req);
+      // Runs after the response is sent, so a slow push service never
+      // delays saving the expense.
+      after(() =>
+        notifyHousehold({
+          householdId,
+          exceptDeviceId,
+          payloadFor: (userId) =>
+            expenseNotification(
+              {
+                id: expense.id,
+                amount: expense.amount,
+                currency: expense.currency,
+                note: expense.note,
+                categoryName: expense.category?.name ?? null,
+                payerId: expense.payerId,
+                payerName: expense.payer.name,
+                shares: expense.shares,
+              },
+              userId,
+            ),
+        }),
+      );
+    }
 
     return NextResponse.json(expense, { status: 201 });
   } catch (e) {

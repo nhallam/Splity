@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 const KEY = "currentUserId";
 const HOUSEHOLD_KEY = "currentHouseholdId";
+const PUSH_DEVICE_KEY = "pushDeviceId";
 
 function useStoredId(key: string): [string | null, (id: string | null) => void] {
   const [id, setId] = useState<string | null>(null);
@@ -68,6 +69,20 @@ export function writeCurrentUserId(id: string | null): void {
   try {
     if (id) window.localStorage.setItem(KEY, id);
     else window.localStorage.removeItem(KEY);
+  } catch {
+    // ignore
+  }
+}
+
+/** Id of this device's notification registration, if notifications are on. */
+export function readPushDeviceId(): string | null {
+  return readStoredId(PUSH_DEVICE_KEY);
+}
+
+export function writePushDeviceId(id: string | null): void {
+  try {
+    if (id) window.localStorage.setItem(PUSH_DEVICE_KEY, id);
+    else window.localStorage.removeItem(PUSH_DEVICE_KEY);
   } catch {
     // ignore
   }

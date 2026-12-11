@@ -37,7 +37,7 @@ export function BottomNav() {
   );
 
   return (
-    <nav className="fixed bottom-3 left-3 right-3 z-40 mx-auto flex max-w-xl items-stretch justify-between rounded-2xl bg-neutral-900 shadow-lg">
+    <nav className="bottom-nav fixed z-40 mx-auto flex max-w-xl items-stretch justify-between rounded-2xl bg-neutral-900 shadow-lg">
       {ITEMS.map((item) => {
         const active = item.href === activeHref;
         const Icon = item.icon;

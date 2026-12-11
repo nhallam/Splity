@@ -24,6 +24,9 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
+  // Lets the page see the real safe-area insets (home indicator, rounded
+  // corners, notch) so the bottom nav can sit clear of them.
+  viewportFit: "cover",
   themeColor: "#FF00B7",
 };
 
@@ -32,7 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         <DemoBanner />
-        <div className="mx-auto flex min-h-screen max-w-xl flex-col pb-24">
+        <div className="app-shell mx-auto flex min-h-screen max-w-xl flex-col">
           <AppBootstrap>{children}</AppBootstrap>
         </div>
         <BottomNav />

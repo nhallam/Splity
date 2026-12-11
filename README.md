@@ -32,6 +32,16 @@ Databases created before the `Household` model existed are upgraded lazily: the 
 
 No login. The app stores the current housemate's id in `localStorage` under `currentUserId`. The identity picker on `/` lets anyone switch — trusted-household threat model.
 
+## Notifications
+
+Each device can turn on push notifications in **Settings → Notifications**; it then hears about new expenses and recorded payments in its household. The device that performed the action is skipped (clients send their registration id as `x-push-device`), so two phones sharing one housemate entry still notify each other.
+
+- No configuration needed: the signing (VAPID) keys are generated on first use and stored in the `Setting` table. Don't delete that row — every subscription is tied to it.
+- `public/sw.js` only handles push and notification taps; it does no caching.
+- Sending happens after the response (`after()`), so a slow push service never delays saving. Subscriptions the push service reports as gone (404/410) are deleted.
+- The server only sends to known browser push services (`src/lib/push-endpoints.ts`). `PUSH_EXTRA_ALLOWED_HOSTS` (comma-separated) adds hosts for local testing.
+- On iPhone/iPad, push only works once the app is added to the Home Screen and opened from there (iOS 16.4+).
+
 ## Money
 
 All amounts are stored as **integer cents**. Display formatting happens in `src/lib/money.ts`. Uneven-split remainders distribute deterministically to the first N participants sorted by name — see `splitEqual` in `src/lib/money.ts`.
@@ -42,7 +52,7 @@ All amounts are stored as **integer cents**. Display formatting happens in `src/
 pnpm test
 ```
 
-Covers the balance algorithm (`src/lib/balances.ts`): net balances, simplification, circular debts, post-settlement zero-sum.
+Covers the balance algorithm (`src/lib/balances.ts`): net balances, simplification, circular debts, post-settlement zero-sum. Also covers notification wording (`src/lib/notifications.ts`) and the push-endpoint allowlist.
 
 ## Deploy (Vercel, phone-friendly)
 

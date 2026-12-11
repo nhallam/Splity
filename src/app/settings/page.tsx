@@ -6,6 +6,7 @@ import clsx from "clsx";
 import { api } from "@/lib/api-client";
 import { useCurrentUserId, useCurrentHouseholdId } from "@/lib/identity";
 import { RecurringEditor } from "@/components/RecurringEditor";
+import { NotificationsCard } from "@/components/NotificationsCard";
 import type { Category, Household, User } from "@/types";
 
 export default function SettingsPage() {
@@ -312,6 +313,11 @@ export default function SettingsPage() {
           </button>
         </div>
       </section>
+
+      <NotificationsCard
+        currentUserId={currentId}
+        currentUserName={users.find((u) => u.id === currentId)?.name ?? null}
+      />
 
       <section className="card p-5">
         <h2 className="mb-1 text-lg font-semibold">Default expense split</h2>
