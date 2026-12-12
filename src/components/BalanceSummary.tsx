@@ -7,8 +7,8 @@ import { formatMoney, formatSigned } from "@/lib/money";
 import type { NetBalance, SimplifiedTransfer } from "@/types";
 
 /**
- * The one-glance summary pinned to the top of Home: your overall balance on
- * the left, who owes whom on the right. Full-bleed white, and it stays put
+ * The one-glance summary pinned to the top of Home: your overall balance
+ * with who owes whom underneath, centred. Full-bleed white, and it stays put
  * while the rest of the page scrolls underneath.
  */
 export function BalanceSummary() {
@@ -45,16 +45,16 @@ export function BalanceSummary() {
   return (
     <section
       aria-label="Balance summary"
-      className="sticky top-0 z-30 border-b border-neutral-200 bg-white px-4 py-3"
+      className="sticky top-0 z-30 border-b border-neutral-200 bg-white px-4 py-9 text-center"
     >
-      <div className="flex items-end justify-between gap-4">
-        <div className="shrink-0">
+      <div className="flex flex-col items-center gap-1.5">
+        <div>
           <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">
             Your balance
           </p>
           <p
             className={
-              "text-3xl font-semibold tabular-nums " +
+              "text-4xl font-semibold tabular-nums " +
               (loading || net === 0
                 ? "text-neutral-700"
                 : net > 0
@@ -67,7 +67,7 @@ export function BalanceSummary() {
         </div>
 
         {!loading && (
-          <ul className="min-w-0 space-y-0.5 pb-1 text-right text-sm text-neutral-600">
+          <ul className="min-w-0 space-y-0.5 text-sm text-neutral-600">
             {owes.map((t) => (
               <li key={`owe-${t.to}`}>
                 You owe <strong className="text-neutral-900">{t.toName}</strong>{" "}
