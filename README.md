@@ -9,6 +9,7 @@ A private Splitwise for small households (2–6 housemates; a couple sharing mon
 - **Vercel Blob** for receipt photos
 - **Zod** for validation (shared with future SMS bot)
 - **Vitest** for unit tests
+- Menu icons from [Solar](https://www.figma.com/community/file/1166831539721848736) by 480 Design (CC BY 4.0), inlined in `src/components/icons.tsx`
 
 ## Local development
 
