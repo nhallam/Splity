@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
-import { HomeIcon, SettleIcon, SettingsIcon } from "./icons";
+import { HomeIcon, PlusIcon, SettleIcon, SettingsIcon } from "./icons";
 import type { ComponentType, SVGProps } from "react";
 
 type NavIcon = ComponentType<
@@ -35,34 +35,48 @@ export function BottomNav() {
   );
 
   return (
-    <nav className="bottom-nav fixed z-40 mx-auto flex max-w-xl items-stretch justify-between rounded-3xl bg-neutral-900 px-2 shadow-lg">
-      {ITEMS.map((item) => {
-        const active = item.href === activeHref;
-        const Icon = item.icon;
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            aria-current={active ? "page" : undefined}
-            className={clsx(
-              "flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] transition-colors",
-              active
-                ? "font-semibold text-white"
-                : "font-medium text-neutral-400 hover:text-neutral-200",
-            )}
-          >
-            <span
+    <nav
+      aria-label="Main"
+      className="bottom-nav fixed z-40 mx-auto flex max-w-xl items-center gap-2"
+    >
+      <div className="flex h-16 flex-1 items-stretch justify-between rounded-3xl bg-neutral-900 px-2 shadow-lg">
+        {ITEMS.map((item) => {
+          const active = item.href === activeHref;
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
               className={clsx(
-                "flex h-8 w-14 items-center justify-center rounded-full transition-colors",
-                active && "bg-white/15",
+                "flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors",
+                active
+                  ? "font-semibold text-white"
+                  : "font-medium text-neutral-400 hover:text-neutral-200",
               )}
             >
-              <Icon size={24} filled={active} />
-            </span>
-            <span>{item.label}</span>
-          </Link>
-        );
-      })}
+              <span
+                className={clsx(
+                  "flex h-8 w-14 items-center justify-center rounded-full transition-colors",
+                  active && "bg-white/15",
+                )}
+              >
+                <Icon size={24} filled={active} />
+              </span>
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </div>
+
+      <Link
+        href="/expenses/new"
+        aria-label="Add expense"
+        aria-current={pathname === "/expenses/new" ? "page" : undefined}
+        className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#FF00B7] to-[#FF0000] text-white shadow-lg transition-transform active:scale-95"
+      >
+        <PlusIcon size={30} />
+      </Link>
     </nav>
   );
 }

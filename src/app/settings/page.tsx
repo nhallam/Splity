@@ -27,6 +27,10 @@ export default function SettingsPage() {
   const [newIcon, setNewIcon] = useState("");
   const [error, setError] = useState<string | null>(null);
 
+  const [householdName, setHouseholdName] = useState("");
+  const [nameSaving, setNameSaving] = useState(false);
+  const [nameStatus, setNameStatus] = useState<string | null>(null);
+
   const [splitWeights, setSplitWeights] = useState<Record<string, string>>({});
   const [splitSaving, setSplitSaving] = useState(false);
   const [splitStatus, setSplitStatus] = useState<string | null>(null);
@@ -51,6 +55,27 @@ export default function SettingsPage() {
   };
 
   useEffect(refresh, []);
+
+  const currentHouseholdName =
+    households.find((h) => h.id === householdId)?.name ?? "";
+  useEffect(() => {
+    setHouseholdName(currentHouseholdName);
+  }, [currentHouseholdName]);
+
+  const saveHouseholdName = async () => {
+    if (!householdId) return;
+    setNameStatus(null);
+    setNameSaving(true);
+    try {
+      await api.patch(`/api/households/${householdId}`, { name: householdName });
+      setNameStatus("Saved.");
+      refresh();
+    } catch (e) {
+      setNameStatus(e instanceof Error ? e.message : "Couldn't save the name.");
+    } finally {
+      setNameSaving(false);
+    }
+  };
 
   const startEdit = (u: User) => {
     setEditingId(u.id);
@@ -155,6 +180,52 @@ export default function SettingsPage() {
       <header className="pt-2">
         <h1 className="text-2xl font-semibold">Settings</h1>
       </header>
+
+      <section className="card p-5">
+        <h2 className="mb-1 text-lg font-semibold">Household name</h2>
+        <p className="mb-3 text-sm text-neutral-600">
+          Shown as the title at the top of Home — your address works well.
+        </p>
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveHouseholdName();
+          }}
+        >
+          <input
+            className="input flex-1"
+            type="text"
+            maxLength={40}
+            aria-label="Household name"
+            value={householdName}
+            onChange={(e) => {
+              setHouseholdName(e.target.value);
+              setNameStatus(null);
+            }}
+          />
+          <button
+            className="btn-primary"
+            disabled={
+              nameSaving ||
+              !householdName.trim() ||
+              householdName.trim() === currentHouseholdName
+            }
+          >
+            {nameSaving ? "Saving…" : "Save"}
+          </button>
+        </form>
+        {nameStatus && (
+          <p
+            className={
+              "mt-2 text-sm " +
+              (nameStatus === "Saved." ? "text-green-700" : "text-red-600")
+            }
+          >
+            {nameStatus}
+          </p>
+        )}
+      </section>
 
       <section className="card p-5">
         <h2 className="mb-3 text-lg font-semibold">Housemates</h2>
