@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { api } from "@/lib/api-client";
 import { useCurrentUserId } from "@/lib/identity";
-import { toCents } from "@/lib/money";
+import { formatMoney, toCents } from "@/lib/money";
 import { todayISO } from "@/lib/format";
 import {
   computeShares,
@@ -50,6 +50,32 @@ function valuesFromExpense(expense: Expense, users: User[]): FormValues {
   };
 }
 
+/** One line describing how the expense is being divided, e.g. "1 : 2 shares". */
+function splitSummary(
+  mode: SplitMode,
+  participants: ParticipantState[],
+  users: User[],
+): string {
+  const active = users
+    .map((u) => participants.find((p) => p.userId === u.id))
+    .filter((p): p is ParticipantState => Boolean(p?.included));
+  if (active.length === 0) return "No one";
+  const among =
+    active.length === users.length ? "" : ` · ${active.length} of ${users.length}`;
+  if (mode === "exact") return `Exact amounts${among}`;
+  if (mode === "percent") return `By percent${among}`;
+  if (mode === "shares") {
+    const weights = active.map((p) => Math.max(0, parseInt(p.shares, 10) || 0));
+    if (!weights.every((w) => w === weights[0])) {
+      return `${weights.join(" : ")} shares${among}`;
+    }
+  }
+  return `Equally${among}`;
+}
+
+const ROW = "flex min-h-[3.25rem] items-center justify-between gap-3 px-3 py-2";
+const ROW_LABEL = "shrink-0 text-sm font-medium text-neutral-600";
+
 type Props = {
   users: User[];
   categories: Category[];
@@ -64,6 +90,8 @@ type Props = {
   autoFocus?: boolean;
   /** Classes for the row holding the error and the buttons (e.g. to pin it). */
   actionsClassName?: string;
+  /** Extra classes for the form itself (e.g. to fill its container). */
+  className?: string;
 };
 
 function initialSplit(
@@ -93,6 +121,7 @@ export function ExpenseForm({
   onDirtyChange,
   autoFocus = !existing,
   actionsClassName,
+  className,
 }: Props) {
   const [currentId] = useCurrentUserId();
 
@@ -144,6 +173,15 @@ export function ExpenseForm({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // The split follows the household default, so it stays folded away as a
+  // one-line summary until someone wants to change it. Editing an existing
+  // expense shows it, since its saved amounts need checking against the total.
+  const [splitOpen, setSplitOpen] = useState(Boolean(existing));
+  const split = useMemo(
+    () => computeShares(totalCents, values.mode, values.participants, users),
+    [totalCents, values.mode, values.participants, users],
+  );
+
   const submit = async () => {
     setError(null);
     if (totalCents <= 0) return setError("Enter an amount.");
@@ -155,7 +193,10 @@ export function ExpenseForm({
       values.participants,
       users,
     );
-    if (splitError) return setError(splitError);
+    if (splitError) {
+      setSplitOpen(true);
+      return setError(splitError);
+    }
 
     const payload = {
       amount: totalCents,
@@ -185,22 +226,26 @@ export function ExpenseForm({
 
   return (
     <form
-      className="space-y-4"
+      className={clsx("flex flex-col gap-4", className)}
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
     >
-      <div>
-        <label className="label">Amount</label>
-        <div className="relative">
-          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500">
+      {/* The amount is the one thing every expense needs, so it leads. */}
+      <div className="pt-1">
+        <label
+          className="flex cursor-text items-baseline justify-center gap-1 py-2"
+          aria-label="Amount"
+        >
+          <span aria-hidden className="text-3xl font-medium text-neutral-400">
             $
           </span>
           <input
-            className="input pl-7 text-2xl"
             ref={amountRef}
             name="amount"
+            className="amount-input min-w-0 max-w-full bg-transparent text-5xl font-semibold tabular-nums caret-brand outline-none placeholder:text-neutral-300"
+            style={{ width: `${Math.max(4, values.amount.length)}ch` }}
             type="number"
             step="0.01"
             min="0"
@@ -209,84 +254,136 @@ export function ExpenseForm({
             value={values.amount}
             onChange={(e) => setValues((v) => ({ ...v, amount: e.target.value }))}
           />
-        </div>
+        </label>
+        <input
+          className="mt-1 w-full rounded-xl border border-neutral-200 bg-neutral-100 px-3 py-2.5 text-center text-base outline-none placeholder:text-neutral-400 focus:ring-2 focus:ring-brand/30"
+          type="text"
+          aria-label="Note"
+          placeholder="What was it for?"
+          value={values.note}
+          onChange={(e) => setValues((v) => ({ ...v, note: e.target.value }))}
+        />
       </div>
 
-      <div>
-        <label className="label">Paid by</label>
-        <div className="flex flex-wrap gap-2">
-          {users.map((u) => (
-            <button
-              key={u.id}
-              type="button"
-              className={clsx("chip", values.payerId === u.id && "chip-active")}
-              onClick={() => setValues((v) => ({ ...v, payerId: u.id }))}
-            >
-              {u.name}
-            </button>
-          ))}
+      <div className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-white">
+        <div className={ROW}>
+          <span className={ROW_LABEL}>Paid by</span>
+          <div className="flex flex-wrap justify-end gap-2">
+            {users.map((u) => (
+              <button
+                key={u.id}
+                type="button"
+                aria-pressed={values.payerId === u.id}
+                className={clsx("chip py-1.5", values.payerId === u.id && "chip-active")}
+                onClick={() => setValues((v) => ({ ...v, payerId: u.id }))}
+              >
+                {u.name}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
 
-      <div>
-        <label className="label">Category</label>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            className={clsx("chip", values.categoryId === null && "chip-active")}
-            onClick={() => setValues((v) => ({ ...v, categoryId: null }))}
-          >
-            None
-          </button>
-          {categories.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className={clsx("chip", values.categoryId === c.id && "chip-active")}
-              onClick={() => setValues((v) => ({ ...v, categoryId: c.id }))}
-            >
-              {c.icon ? `${c.icon} ` : ""}
-              {c.name}
-            </button>
-          ))}
-        </div>
-      </div>
+        {categories.length > 0 && (
+          <div className="py-2.5">
+            <span className={clsx(ROW_LABEL, "block px-3")}>Category</span>
+            {/* One row that scrolls sideways; tap the chosen one again to clear it. */}
+            <div className="mt-2 flex gap-2 overflow-x-auto px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {categories.map((c) => {
+                const chosen = values.categoryId === c.id;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    aria-pressed={chosen}
+                    className={clsx(
+                      "chip shrink-0 whitespace-nowrap py-1.5",
+                      chosen && "chip-active",
+                    )}
+                    onClick={() =>
+                      setValues((v) => ({ ...v, categoryId: chosen ? null : c.id }))
+                    }
+                  >
+                    {c.icon ? `${c.icon} ` : ""}
+                    {c.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="label">Date</label>
+        <label className={ROW}>
+          <span className={ROW_LABEL}>Date</span>
           <input
-            className="input"
+            className="date-input h-9 w-40 min-w-0 appearance-none rounded-lg bg-neutral-100 px-3 text-center text-base outline-none focus:ring-2 focus:ring-brand/30"
             type="date"
             value={values.date}
             onChange={(e) => setValues((v) => ({ ...v, date: e.target.value }))}
           />
-        </div>
+        </label>
+
         <div>
-          <label className="label">Note</label>
-          <input
-            className="input"
-            type="text"
-            placeholder="e.g. Tesco run"
-            value={values.note}
-            onChange={(e) => setValues((v) => ({ ...v, note: e.target.value }))}
+          <button
+            type="button"
+            className={clsx(ROW, "w-full text-left")}
+            aria-expanded={splitOpen}
+            onClick={() => setSplitOpen((open) => !open)}
+          >
+            <span className={ROW_LABEL}>Split</span>
+            <span className="flex min-w-0 items-center gap-1.5 text-sm text-neutral-900">
+              <span className="truncate">
+                {splitSummary(values.mode, values.participants, users)}
+              </span>
+              <svg
+                aria-hidden
+                viewBox="0 0 24 24"
+                className={clsx(
+                  "h-4 w-4 shrink-0 text-neutral-400 transition-transform",
+                  splitOpen && "rotate-180",
+                )}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </span>
+          </button>
+          {splitOpen ? (
+            <div className="px-3 pb-3">
+              <SplitEditor
+                users={users}
+                mode={values.mode}
+                onModeChange={(m) => setValues((v) => ({ ...v, mode: m }))}
+                participants={values.participants}
+                onParticipantsChange={(p) =>
+                  setValues((v) => ({ ...v, participants: p }))
+                }
+                totalCents={totalCents}
+              />
+            </div>
+          ) : (
+            totalCents > 0 &&
+            !split.error && (
+              <p className="-mt-1.5 px-3 pb-2.5 text-right text-xs text-neutral-500">
+                {users
+                  .filter((u) => split.shares[u.id] !== undefined)
+                  .map((u) => `${u.name} ${formatMoney(split.shares[u.id])}`)
+                  .join(" · ")}
+              </p>
+            )
+          )}
+        </div>
+
+        <div className="px-3 py-2">
+          <ReceiptUploader
+            value={values.receiptUrl}
+            onChange={(url) => setValues((v) => ({ ...v, receiptUrl: url }))}
           />
         </div>
       </div>
-
-      <SplitEditor
-        users={users}
-        mode={values.mode}
-        onModeChange={(m) => setValues((v) => ({ ...v, mode: m }))}
-        participants={values.participants}
-        onParticipantsChange={(p) => setValues((v) => ({ ...v, participants: p }))}
-        totalCents={totalCents}
-      />
-
-      <ReceiptUploader
-        value={values.receiptUrl}
-        onChange={(url) => setValues((v) => ({ ...v, receiptUrl: url }))}
-      />
 
       <div className={actionsClassName}>
         {error && (

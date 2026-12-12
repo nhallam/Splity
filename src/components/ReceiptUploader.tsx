@@ -35,34 +35,40 @@ export function ReceiptUploader({ value, onChange }: Props) {
 
   return (
     <div>
-      <label className="label">Receipt (optional)</label>
-      {value ? (
-        <div className="flex items-start gap-3">
-          {/* Plain img — receipts are Vercel Blob URLs; no need for Next/Image */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={value}
-            alt="Receipt"
-            className="h-24 w-24 rounded-lg border border-neutral-200 object-cover"
-          />
-          <button type="button" className="btn-ghost" onClick={() => onChange(null)}>
-            Remove
-          </button>
-        </div>
-      ) : (
-        <label className="btn-secondary cursor-pointer w-full">
-          {uploading ? "Uploading…" : "Add photo"}
-          <input
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) upload(f);
-            }}
-          />
-        </label>
-      )}
+      <div className="flex min-h-9 items-center justify-between gap-3">
+        <span className="shrink-0 text-sm font-medium text-neutral-600">Receipt</span>
+        {value ? (
+          <div className="flex items-center gap-1">
+            {/* Plain img — receipts are Vercel Blob URLs; no need for Next/Image */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={value}
+              alt="Receipt"
+              className="h-10 w-10 rounded-lg border border-neutral-200 object-cover"
+            />
+            <button
+              type="button"
+              className="btn-ghost px-2 py-1 text-sm"
+              onClick={() => onChange(null)}
+            >
+              Remove
+            </button>
+          </div>
+        ) : (
+          <label className="btn-secondary cursor-pointer px-3 py-1.5 text-sm">
+            {uploading ? "Uploading…" : "Add photo"}
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) upload(f);
+              }}
+            />
+          </label>
+        )}
+      </div>
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
     </div>
   );
