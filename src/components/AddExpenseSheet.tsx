@@ -26,12 +26,15 @@ function sheetEntryIsCurrent(): boolean {
  * open over any page; the page underneath stays put and refreshes its numbers
  * once an expense is saved.
  *
- * It closes from the Close button, a tap on the dimmed page, Escape, or the
- * phone's back gesture — but asks first if something has been typed.
+ * It closes from the Close button, a tap on the dimmed page, a swipe down,
+ * Escape, or the phone's back gesture — but asks first if something has been
+ * typed.
  */
 export function AddExpenseSheet() {
   const pathname = usePathname();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
 
   // `mounted` keeps the sheet in the page; `shown` drives the slide.
@@ -65,6 +68,12 @@ export function AddExpenseSheet() {
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (pushEntry) {
       window.history.pushState({ ...window.history.state, [HISTORY_FLAG]: true }, "");
+    }
+    // Reopened before a swiped-away sheet finished leaving: undo the swipe.
+    for (const el of [panelRef.current, backdropRef.current]) {
+      el?.style.removeProperty("transform");
+      el?.style.removeProperty("opacity");
+      el?.style.removeProperty("transition");
     }
     setFormKey((k) => k + 1);
     setConfirming(false);
@@ -198,6 +207,126 @@ export function AddExpenseSheet() {
     };
   }, [mounted]);
 
+  // Swipe down to dismiss. The sheet follows the finger, then either leaves
+  // (far enough, or a quick flick) or springs back. A swipe can start on the
+  // handle at any time, or on the form while it is scrolled to the top —
+  // otherwise a downward swipe there is just scrolling.
+  useEffect(() => {
+    if (!mounted) return;
+    const panel = panelRef.current;
+    const backdrop = backdropRef.current;
+    if (!panel || !backdrop) return;
+
+    type Swipe = {
+      touchId: number;
+      startX: number;
+      startY: number;
+      moving: boolean;
+      samples: { time: number; y: number }[];
+    };
+    let swipe: Swipe | null = null;
+
+    /** Let go: hand the sheet back to its CSS transition. */
+    const release = (transform: string, opacity: string) => {
+      panel.style.removeProperty("transition");
+      backdrop.style.removeProperty("transition");
+      if (transform) panel.style.transform = transform;
+      else panel.style.removeProperty("transform");
+      if (opacity) backdrop.style.opacity = opacity;
+      else backdrop.style.removeProperty("opacity");
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (swipe?.moving) return; // a second finger joined; keep following the first
+      swipe = null;
+      if (e.touches.length !== 1 || !openRef.current) return;
+      const target = e.target instanceof Element ? e.target : null;
+      if (!target || target.closest("[role=alertdialog]")) return;
+      const onHandle = Boolean(target.closest("[data-sheet-handle]"));
+      if (!onHandle && (scrollerRef.current?.scrollTop ?? 0) > 0) return;
+      const touch = e.touches[0];
+      swipe = {
+        touchId: touch.identifier,
+        startX: touch.clientX,
+        startY: touch.clientY,
+        moving: false,
+        samples: [{ time: e.timeStamp, y: touch.clientY }],
+      };
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!swipe) return;
+      const touch = Array.from(e.touches).find((t) => t.identifier === swipe?.touchId);
+      if (!touch) return;
+      const dx = touch.clientX - swipe.startX;
+      const dy = touch.clientY - swipe.startY;
+      if (!swipe.moving) {
+        if (dx === 0 && dy === 0) return;
+        // Upward or sideways: not ours, leave it to scrolling. This has to be
+        // decided on the first movement, before the browser starts a scroll.
+        if (dy <= 0 || Math.abs(dx) > dy) {
+          swipe = null;
+          return;
+        }
+        swipe.moving = true;
+        panel.style.transition = "none";
+        backdrop.style.transition = "none";
+      }
+      if (e.cancelable) e.preventDefault();
+      const offset = Math.max(0, dy);
+      panel.style.transform = `translateY(${offset}px)`;
+      backdrop.style.opacity = String(
+        1 - Math.min(1, offset / Math.max(1, panel.offsetHeight)),
+      );
+      swipe.samples.push({ time: e.timeStamp, y: touch.clientY });
+      while (swipe.samples.length > 2 && e.timeStamp - swipe.samples[0].time > 100) {
+        swipe.samples.shift();
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      const done = swipe;
+      if (!done) return;
+      if (Array.from(e.touches).some((t) => t.identifier === done.touchId)) return;
+      swipe = null;
+      if (!done.moving) return;
+      const first = done.samples[0];
+      const last = done.samples[done.samples.length - 1];
+      const distance = last.y - done.startY;
+      // px per ms over the last moments of the swipe; positive is downward.
+      const speed = (last.y - first.y) / Math.max(1, last.time - first.time);
+      const farEnough = distance > Math.min(160, panel.offsetHeight * 0.3);
+      const wantsClose =
+        speed > 0.5 ? distance > 24 : farEnough && speed > -0.1;
+      if (wantsClose && !dirtyRef.current) {
+        release("translateY(100%)", "0");
+        dismiss();
+        return;
+      }
+      release("", "");
+      // Same rule as every other way out: typed input isn't dropped silently.
+      if (wantsClose) setConfirming(true);
+    };
+
+    const onTouchCancel = () => {
+      const moving = swipe?.moving;
+      swipe = null;
+      if (moving) release("", "");
+    };
+
+    panel.addEventListener("touchstart", onTouchStart, { passive: true });
+    // Not passive: following the finger means stopping the scroll it would start.
+    panel.addEventListener("touchmove", onTouchMove, { passive: false });
+    panel.addEventListener("touchend", onTouchEnd);
+    panel.addEventListener("touchcancel", onTouchCancel);
+    return () => {
+      panel.removeEventListener("touchstart", onTouchStart);
+      panel.removeEventListener("touchmove", onTouchMove);
+      panel.removeEventListener("touchend", onTouchEnd);
+      panel.removeEventListener("touchcancel", onTouchCancel);
+    };
+  }, [mounted, dismiss]);
+
   useEffect(() => {
     if (!toast) return;
     const t = window.setTimeout(() => setToast(false), 2500);
@@ -238,6 +367,7 @@ export function AddExpenseSheet() {
           }}
         >
           <div
+            ref={backdropRef}
             aria-hidden
             data-testid="sheet-backdrop"
             onClick={requestClose}
@@ -248,6 +378,7 @@ export function AddExpenseSheet() {
           />
 
           <div
+            ref={panelRef}
             data-testid="sheet-panel"
             inert={locked}
             className={clsx(
@@ -261,14 +392,25 @@ export function AddExpenseSheet() {
               height: "calc(var(--sheet-height, 100dvh) - var(--safe-top) - 1.5rem)",
             }}
           >
-            <header className="flex shrink-0 items-center justify-between border-b border-neutral-200 py-2 pl-5 pr-2">
-              <h2 id="add-expense-title" className="text-lg font-semibold">
-                New expense
-              </h2>
-              <button type="button" className="btn-ghost" onClick={requestClose}>
-                Close
-              </button>
-            </header>
+            {/* The handle: swipe down from here at any time. touch-none stops
+                the browser treating the swipe as a scroll or a page pan. */}
+            <div
+              data-sheet-handle
+              className="shrink-0 touch-none select-none border-b border-neutral-200"
+            >
+              <div
+                aria-hidden
+                className="mx-auto mt-2 h-1 w-9 rounded-full bg-neutral-300"
+              />
+              <header className="flex items-center justify-between pb-1 pl-5 pr-2">
+                <h2 id="add-expense-title" className="text-lg font-semibold">
+                  New expense
+                </h2>
+                <button type="button" className="btn-ghost" onClick={requestClose}>
+                  Close
+                </button>
+              </header>
+            </div>
 
             <div
               ref={scrollerRef}
