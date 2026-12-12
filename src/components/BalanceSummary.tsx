@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api-client";
 import { useCurrentUserId } from "@/lib/identity";
+import { useDataVersion } from "@/lib/data-events";
 import { formatMoney, formatSigned } from "@/lib/money";
 import type { NetBalance, SimplifiedTransfer } from "@/types";
 
@@ -13,6 +14,7 @@ import type { NetBalance, SimplifiedTransfer } from "@/types";
  */
 export function BalanceSummary() {
   const [currentId] = useCurrentUserId();
+  const dataVersion = useDataVersion();
   const [nets, setNets] = useState<NetBalance[] | null>(null);
   const [transfers, setTransfers] = useState<SimplifiedTransfer[] | null>(null);
 
@@ -35,7 +37,7 @@ export function BalanceSummary() {
     return () => {
       cancel = true;
     };
-  }, [currentId]);
+  }, [currentId, dataVersion]);
 
   const loading = nets === null || transfers === null;
   const net = nets?.find((n) => n.userId === currentId)?.net ?? 0;

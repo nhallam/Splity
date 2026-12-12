@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { api } from "@/lib/api-client";
 import { useCurrentUserId } from "@/lib/identity";
@@ -58,6 +58,12 @@ type Props = {
   defaultWeights?: Record<string, number>;
   onSaved: (expense: Expense) => void;
   onCancel?: () => void;
+  /** Told whenever the form starts or stops differing from how it opened. */
+  onDirtyChange?: (dirty: boolean) => void;
+  /** Focus the amount on mount. Defaults to on for new expenses. */
+  autoFocus?: boolean;
+  /** Classes for the row holding the error and the buttons (e.g. to pin it). */
+  actionsClassName?: string;
 };
 
 function initialSplit(
@@ -84,6 +90,9 @@ export function ExpenseForm({
   defaultWeights,
   onSaved,
   onCancel,
+  onDirtyChange,
+  autoFocus = !existing,
+  actionsClassName,
 }: Props) {
   const [currentId] = useCurrentUserId();
 
@@ -106,6 +115,22 @@ export function ExpenseForm({
       setValues((v) => ({ ...v, payerId: currentId }));
     }
   }, [currentId, existing, values.payerId]);
+
+  // Focus by hand rather than with the autofocus attribute so the browser
+  // doesn't try to scroll to the field while the add-expense sheet slides in.
+  const amountRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (autoFocus) amountRef.current?.focus({ preventScroll: true });
+    // Only on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Snapshot of the form as it opened, to tell whether anything was typed.
+  const [pristine] = useState(() => JSON.stringify(values));
+  const dirty = JSON.stringify(values) !== pristine;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   const totalCents = useMemo(() => {
     if (values.amount === "") return 0;
@@ -174,6 +199,8 @@ export function ExpenseForm({
           </span>
           <input
             className="input pl-7 text-2xl"
+            ref={amountRef}
+            name="amount"
             type="number"
             step="0.01"
             min="0"
@@ -181,7 +208,6 @@ export function ExpenseForm({
             placeholder="0.00"
             value={values.amount}
             onChange={(e) => setValues((v) => ({ ...v, amount: e.target.value }))}
-            autoFocus={!existing}
           />
         </div>
       </div>
@@ -262,17 +288,22 @@ export function ExpenseForm({
         onChange={(url) => setValues((v) => ({ ...v, receiptUrl: url }))}
       />
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
-
-      <div className="flex gap-2">
-        {onCancel && (
-          <button type="button" className="btn-ghost flex-1" onClick={onCancel}>
-            Cancel
-          </button>
+      <div className={actionsClassName}>
+        {error && (
+          <p role="alert" className="mb-3 text-sm text-red-600">
+            {error}
+          </p>
         )}
-        <button type="submit" className="btn-primary flex-1" disabled={submitting}>
-          {submitting ? "Saving…" : existing ? "Save changes" : "Add expense"}
-        </button>
+        <div className="flex gap-2">
+          {onCancel && (
+            <button type="button" className="btn-ghost flex-1" onClick={onCancel}>
+              Cancel
+            </button>
+          )}
+          <button type="submit" className="btn-primary flex-1" disabled={submitting}>
+            {submitting ? "Saving…" : existing ? "Save changes" : "Add expense"}
+          </button>
+        </div>
       </div>
     </form>
   );
