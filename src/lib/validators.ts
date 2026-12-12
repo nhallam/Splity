@@ -26,6 +26,10 @@ export const createHouseholdSchema = z
     path: ["names"],
   });
 
+export const updateHouseholdSchema = z.object({
+  name: nameSchema,
+});
+
 export const updateUserSchema = z.object({
   name: nameSchema,
 });

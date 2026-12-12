@@ -94,3 +94,16 @@ export function SettingsIcon({ filled, ...props }: IconProps) {
     </Svg>
   );
 }
+
+export function PlusIcon({ size = 24, ...rest }: Omit<IconProps, "filled">) {
+  return (
+    <Svg size={size} {...rest}>
+      <path
+        stroke="currentColor"
+        strokeWidth="2.25"
+        strokeLinecap="round"
+        d="M12 5.5v13M5.5 12h13"
+      />
+    </Svg>
+  );
+}

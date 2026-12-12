@@ -27,6 +27,8 @@ On first load, visit `/onboarding` to enter the housemate names (2–6, addable/
 
 `/households` lists every household and is where you pick yours (or create a new one via `/onboarding`, e.g. after housemates move out). The chosen household id is stored in `localStorage` under `currentHouseholdId` and sent on every API call as `x-household-id`; all queries are scoped to it. Requests without the header fall back to the oldest household, which is what pre-household clients expect.
 
+A household's name is the title at the top of Home and can be changed in Settings (an address works well). It is stored only in the database.
+
 Databases created before the `Household` model existed are upgraded lazily: the first request after deploy folds existing users, recurring bills and the legacy rent settings into a household named after its members (see `ensureLegacyHousehold` in `src/lib/household.ts`).
 
 ## Identity
