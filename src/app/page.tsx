@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api-client";
 import { useCurrentHouseholdId } from "@/lib/identity";
+import { useDataVersion } from "@/lib/data-events";
 import { BalanceSummary } from "@/components/BalanceSummary";
 import { ExpenseList } from "@/components/ExpenseList";
 import { ThisMonthsBills } from "@/components/ThisMonthsBills";
@@ -13,6 +14,7 @@ export default function HomePage() {
   const [expenses, setExpenses] = useState<Expense[] | null>(null);
   const [settledBanner, setSettledBanner] = useState<number | null>(null);
   const [householdId] = useCurrentHouseholdId();
+  const dataVersion = useDataVersion();
   const [households, setHouseholds] = useState<Household[] | null>(null);
 
   useEffect(() => {
@@ -34,7 +36,7 @@ export default function HomePage() {
       .get<{ items: Expense[] }>("/api/expenses?limit=10")
       .then((r) => setExpenses(r.items))
       .catch(() => setExpenses([]));
-  }, []);
+  }, [dataVersion]);
 
   useEffect(() => {
     // One-time celebration after a settle-up redirects here with ?settled=N.

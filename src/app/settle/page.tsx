@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { api } from "@/lib/api-client";
 import { useCurrentUserId } from "@/lib/identity";
+import { useDataVersion } from "@/lib/data-events";
 import { toCents, formatMoney } from "@/lib/money";
 import { formatDate, todayISO } from "@/lib/format";
 import type { Expense, Settlement, SimplifiedTransfer, User } from "@/types";
@@ -12,6 +13,7 @@ import type { Expense, Settlement, SimplifiedTransfer, User } from "@/types";
 export default function SettlePage() {
   const router = useRouter();
   const [currentId] = useCurrentUserId();
+  const dataVersion = useDataVersion();
   const [users, setUsers] = useState<User[]>([]);
   const [transfers, setTransfers] = useState<SimplifiedTransfer[]>([]);
   const [history, setHistory] = useState<Settlement[]>([]);
@@ -39,9 +41,10 @@ export default function SettlePage() {
       setTransfers(t);
       setHistory(s);
       setHasOutstanding(outstanding);
-      if (currentId) setFromId(currentId);
+      // Keep whoever is already picked when this is a refresh.
+      if (currentId) setFromId((prev) => prev || currentId);
     });
-  }, [currentId]);
+  }, [currentId, dataVersion]);
 
   const applySuggestion = (t: SimplifiedTransfer) => {
     setFromId(t.from);

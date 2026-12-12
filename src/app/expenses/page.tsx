@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import clsx from "clsx";
 import { api } from "@/lib/api-client";
+import { useDataVersion } from "@/lib/data-events";
 import { ExpenseList } from "@/components/ExpenseList";
 import type { Category, Expense, User } from "@/types";
 
@@ -15,6 +16,7 @@ export default function ExpensesPage() {
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const dataVersion = useDataVersion();
 
   useEffect(() => {
     Promise.all([
@@ -41,7 +43,7 @@ export default function ExpensesPage() {
       })
       .catch(() => setItems([]))
       .finally(() => setLoading(false));
-  }, [filterUser, filterCategory]);
+  }, [filterUser, filterCategory, dataVersion]);
 
   const loadMore = async () => {
     if (!cursor) return;

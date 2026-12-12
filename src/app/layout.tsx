@@ -1,6 +1,7 @@
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { BottomNav } from "@/components/BottomNav";
+import { AddExpenseSheet } from "@/components/AddExpenseSheet";
 import { AppBootstrap } from "@/components/AppBootstrap";
 import { InstallHint } from "@/components/InstallHint";
 import { DemoBanner } from "@/components/DemoBanner";
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <AppBootstrap>{children}</AppBootstrap>
         </div>
         <BottomNav />
+        <AddExpenseSheet />
         <InstallHint />
       </body>
     </html>

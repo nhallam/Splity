@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
+import { openAddExpenseSheet } from "./AddExpenseSheet";
 import { HomeIcon, PlusIcon, SettleIcon, SettingsIcon } from "./icons";
 import type { ComponentType, SVGProps } from "react";
 
@@ -73,6 +74,15 @@ export function BottomNav() {
         href="/expenses/new"
         aria-label="Add expense"
         aria-current={pathname === "/expenses/new" ? "page" : undefined}
+        aria-haspopup="dialog"
+        onClick={(e) => {
+          // A plain tap slides the sheet up over the current page. Opening in
+          // a new tab, or tapping while already on the full page, stays a link.
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          if (pathname === "/expenses/new") return;
+          e.preventDefault();
+          openAddExpenseSheet();
+        }}
         className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#FF00B7] to-[#FF0000] text-white shadow-lg transition-transform active:scale-95"
       >
         <PlusIcon size={30} />
