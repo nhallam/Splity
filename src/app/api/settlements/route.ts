@@ -76,6 +76,8 @@ export async function POST(req: Request) {
         ...settlement,
         closedPeriod: closed !== null,
         settledExpenses: closed?.settledExpenses ?? 0,
+        // Removing this payment reopens whatever it settled.
+        undo: { settlementIds: [settlement.id], stamps: [] },
       },
       { status: 201 },
     );

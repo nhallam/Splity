@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import { notifyDataChanged } from "@/lib/data-events";
+import { runUndo } from "@/lib/undo";
+import type { Expense } from "@/types";
 import { NewExpenseForm } from "./NewExpenseForm";
 
 const OPEN_EVENT = "splitty:open-add-expense";
@@ -44,7 +46,11 @@ export function AddExpenseSheet() {
   const [confirming, setConfirming] = useState(false);
   // Saved or on its way out: ignore further taps and key presses.
   const [locked, setLocked] = useState(false);
-  const [toast, setToast] = useState(false);
+  // The confirmation after saving, which doubles as the way to take it back.
+  const [toast, setToast] = useState<{
+    expenseId: string;
+    state: "added" | "undoing" | "undone" | "failed";
+  } | null>(null);
 
   const openRef = useRef(false);
   const dirtyRef = useRef(false);
@@ -78,7 +84,7 @@ export function AddExpenseSheet() {
     setFormKey((k) => k + 1);
     setConfirming(false);
     setLocked(false);
-    setToast(false);
+    setToast(null);
     setMounted(true);
   }, []);
 
@@ -328,18 +334,37 @@ export function AddExpenseSheet() {
   }, [mounted, dismiss]);
 
   useEffect(() => {
-    if (!toast) return;
-    const t = window.setTimeout(() => setToast(false), 2500);
+    if (!toast || toast.state === "undoing") return;
+    // Long enough to notice a slip and reach for Undo.
+    const t = window.setTimeout(
+      () => setToast(null),
+      toast.state === "added" ? 6000 : 2500,
+    );
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  const handleSaved = useCallback(() => {
-    dirtyRef.current = false;
-    setLocked(true);
-    notifyDataChanged();
-    setToast(true);
-    dismiss();
-  }, [dismiss]);
+  const undoAdd = async () => {
+    if (!toast || toast.state !== "added") return;
+    const { expenseId } = toast;
+    setToast({ expenseId, state: "undoing" });
+    try {
+      await runUndo({ kind: "expense-added", expenseId });
+      setToast({ expenseId, state: "undone" });
+    } catch {
+      setToast({ expenseId, state: "failed" });
+    }
+  };
+
+  const handleSaved = useCallback(
+    (expense: Expense) => {
+      dirtyRef.current = false;
+      setLocked(true);
+      notifyDataChanged();
+      setToast({ expenseId: expense.id, state: "added" });
+      dismiss();
+    },
+    [dismiss],
+  );
 
   return (
     <>
@@ -464,8 +489,22 @@ export function AddExpenseSheet() {
           role="status"
           className="above-bottom-nav pointer-events-none fixed z-50 flex justify-center"
         >
-          <span className="rounded-full bg-neutral-900 px-4 py-2 text-sm font-medium text-white shadow-lg">
-            Expense added ✓
+          <span className="pointer-events-auto flex items-center gap-1 rounded-full bg-neutral-900 py-1 pl-4 pr-1 text-sm font-medium text-white shadow-lg">
+            <span className="py-1 pr-3">
+              {toast.state === "added" && "Expense added ✓"}
+              {toast.state === "undoing" && "Removing…"}
+              {toast.state === "undone" && "Expense removed"}
+              {toast.state === "failed" && "Couldn't undo that"}
+            </span>
+            {toast.state === "added" && (
+              <button
+                type="button"
+                className="rounded-full bg-white/15 px-3 py-1 font-semibold hover:bg-white/25"
+                onClick={undoAdd}
+              >
+                Undo
+              </button>
+            )}
           </span>
         </div>
       )}

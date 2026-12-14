@@ -95,6 +95,42 @@ export const createSettlementSchema = z
     path: ["toId"],
   });
 
+/**
+ * What to reverse: payments to remove, and/or settle-ups (identified by the
+ * moment they happened) to reopen. Removing a payment reopens whatever it
+ * settled, so most undos only need the payment.
+ */
+export const undoSettlementSchema = z
+  .object({
+    settlementIds: z.array(z.string().min(1)).max(50).default([]),
+    stamps: z.array(z.coerce.date()).max(10).default([]),
+  })
+  .refine((d) => d.settlementIds.length + d.stamps.length > 0, {
+    message: "Nothing to undo.",
+  });
+
+/** A deleted expense, exactly as it was, to put back. */
+export const restoreExpenseSchema = z
+  .object({
+    id: z.string().min(1).max(64),
+    amount: z.number().int().positive(),
+    currency: z.string().length(3).default("USD"),
+    payerId: z.string().min(1),
+    categoryId: z.string().min(1).optional().nullable(),
+    recurringExpenseId: z.string().min(1).optional().nullable(),
+    note: z.string().max(280).optional().nullable(),
+    receiptUrl: z.string().url().optional().nullable(),
+    date: z.coerce.date(),
+    createdAt: z.coerce.date(),
+    createdById: z.string().min(1).optional().nullable(),
+    settledAt: z.coerce.date().optional().nullable(),
+    shares: z.array(shareInputSchema).min(1),
+  })
+  .refine(
+    (data) => data.shares.reduce((s, x) => s + x.amount, 0) === data.amount,
+    { message: "Share amounts must sum to total amount", path: ["shares"] },
+  );
+
 export const settleItemsSchema = z.object({
   expenseIds: z
     .array(z.string().min(1))

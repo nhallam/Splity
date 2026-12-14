@@ -25,5 +25,9 @@ export async function POST(req: Request) {
     }),
   );
 
-  return NextResponse.json({ closedPeriod: true, ...closed });
+  return NextResponse.json({
+    closedPeriod: true,
+    ...closed,
+    undo: { settlementIds: [], stamps: [closed.settledAt] },
+  });
 }

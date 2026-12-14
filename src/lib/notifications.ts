@@ -126,6 +126,34 @@ export function itemsSettledNotification(
   };
 }
 
+type UndoneForNotification = {
+  /** Total of the payments that were removed, in cents (0 if none were). */
+  amount: number;
+  currency: string;
+  /** How many expenses went back to unpaid. */
+  reopenedExpenses: number;
+};
+
+/** Wording for "a payment or settle-up was undone". Same for everyone. */
+export function settlementUndoneNotification(
+  u: UndoneForNotification,
+  stamp: string,
+): PushPayload {
+  const n = u.reopenedExpenses;
+  return {
+    title:
+      u.amount > 0
+        ? `Payment undone · ${formatMoney(u.amount, u.currency)}`
+        : "Settle-up undone",
+    body:
+      n > 0
+        ? `${n} expense${n === 1 ? " is" : "s are"} back to unpaid.`
+        : "It no longer counts toward the balance.",
+    url: "/",
+    tag: `undone-${stamp}`,
+  };
+}
+
 export function periodClosedNotification(settledExpenses: number): PushPayload {
   return {
     title: "All settled up 🎉",

@@ -6,6 +6,7 @@ import { api } from "@/lib/api-client";
 import { ExpenseForm } from "@/components/ExpenseForm";
 import { formatMoney } from "@/lib/money";
 import { formatDate } from "@/lib/format";
+import { setFlash, type DeletedExpense } from "@/lib/undo";
 import type { Category, Expense, User } from "@/types";
 
 export default function ExpenseDetailPage() {
@@ -36,10 +37,17 @@ export default function ExpenseDetailPage() {
 
   const remove = async () => {
     if (!expense) return;
-    if (!confirm("Delete this expense? This can't be undone.")) return;
+    if (!confirm("Delete this expense?")) return;
     setDeleting(true);
     try {
-      await api.delete(`/api/expenses/${expense.id}`);
+      const res = await api.delete<{ expense: DeletedExpense }>(
+        `/api/expenses/${expense.id}`,
+      );
+      // Home offers to put it back.
+      setFlash({
+        message: "Expense deleted.",
+        undo: { kind: "expense-deleted", expense: res.expense },
+      });
       router.replace("/");
     } catch (e) {
       alert(e instanceof Error ? e.message : "Delete failed");
