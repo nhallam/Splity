@@ -5,9 +5,13 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // The accent for actions and selections: a forest green. Change it
+        // here and every button, chip, tick box and focus ring follows.
+        // DEFAULT is dark enough for white text on top (4.7:1).
         brand: {
-          DEFAULT: "#FF00B7",
-          dark: "#CC0092",
+          DEFAULT: "#1E8449",
+          dark: "#166534",
+          deep: "#0F4F27",
         },
       },
       fontFamily: {
