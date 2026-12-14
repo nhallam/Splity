@@ -28,7 +28,7 @@ export const viewport: Viewport = {
   // Lets the page see the real safe-area insets (home indicator, rounded
   // corners, notch) so the bottom nav can sit clear of them.
   viewportFit: "cover",
-  themeColor: "#FF00B7",
+  themeColor: "#1E8449",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
