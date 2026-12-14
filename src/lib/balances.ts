@@ -47,6 +47,31 @@ export function simplifyDebts(balances: NetBalance[]): Transfer[] {
   return transfers;
 }
 
+export type ExpenseForSettling = {
+  payerId: string;
+  amount: number;
+  shares: { userId: string; amount: number }[];
+};
+
+/**
+ * Who pays whom to square up just these expenses, ignoring everything else.
+ * Used when housemates settle a few specific items rather than the lot.
+ * Empty when the expenses cancel each other out.
+ */
+export function transfersForExpenses(
+  userIds: string[],
+  expenses: ExpenseForSettling[],
+): Transfer[] {
+  return simplifyDebts(
+    computeNetBalances({
+      userIds,
+      expenses,
+      shares: expenses.flatMap((e) => e.shares),
+      settlements: [],
+    }),
+  );
+}
+
 /** What does user X owe / is owed by each other user, in simplified form? */
 export function transfersForUser(transfers: Transfer[], userId: string) {
   const owes = transfers.filter((t) => t.from === userId);

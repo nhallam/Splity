@@ -79,6 +79,53 @@ export function settlementNotification(
   };
 }
 
+type ItemsSettledForNotification = {
+  /** What the cleared expenses were called, in the order they were picked. */
+  labels: string[];
+  currency: string;
+  transfers: {
+    fromId: string;
+    fromName: string;
+    toId: string;
+    toName: string;
+    amount: number;
+  }[];
+  /** True when clearing these left every balance at zero. */
+  closedPeriod: boolean;
+};
+
+/** Wording for "these specific expenses were paid back", per housemate. */
+export function itemsSettledNotification(
+  s: ItemsSettledForNotification,
+  recipientUserId: string,
+  /** Distinguishes one settle-up from the next so they don't replace each other. */
+  stamp: string,
+): PushPayload {
+  const count = s.labels.length;
+  const shown = s.labels.slice(0, 3).join(", ");
+  const what = count > 3 ? `${shown} +${count - 3} more` : shown;
+
+  const mine =
+    s.transfers.find((t) => t.toId === recipientUserId) ??
+    s.transfers.find((t) => t.fromId === recipientUserId);
+  const t = mine ?? s.transfers[0];
+  let who: string;
+  if (!t) who = "They cancelled out, so nothing changed hands.";
+  else {
+    const amount = formatMoney(t.amount, s.currency);
+    if (t.toId === recipientUserId) who = `${t.fromName} paid you ${amount}.`;
+    else if (t.fromId === recipientUserId) who = `You paid ${t.toName} ${amount}.`;
+    else who = `${t.fromName} paid ${t.toName} ${amount}.`;
+  }
+
+  return {
+    title: `${count} expense${count === 1 ? "" : "s"} marked as paid`,
+    body: `${what}. ${who}${s.closedPeriod ? " Everything is settled up 🎉" : ""}`,
+    url: "/",
+    tag: `items-settled-${stamp}`,
+  };
+}
+
 export function periodClosedNotification(settledExpenses: number): PushPayload {
   return {
     title: "All settled up 🎉",
