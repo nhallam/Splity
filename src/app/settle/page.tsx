@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { api } from "@/lib/api-client";
@@ -8,6 +8,7 @@ import { useCurrentUserId } from "@/lib/identity";
 import { useDataVersion } from "@/lib/data-events";
 import { toCents, formatMoney } from "@/lib/money";
 import { formatDate, todayISO } from "@/lib/format";
+import { SettleItems } from "@/components/SettleItems";
 import type { Expense, Settlement, SimplifiedTransfer, User } from "@/types";
 
 export default function SettlePage() {
@@ -25,7 +26,11 @@ export default function SettlePage() {
   const [note, setNote] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [hasOutstanding, setHasOutstanding] = useState(false);
+  // Expenses nobody has settled yet, and whether there are more than we loaded.
+  const [outstanding, setOutstanding] = useState<Expense[]>([]);
+  const [moreOutstanding, setMoreOutstanding] = useState(false);
+  const hasOutstanding = outstanding.length > 0;
+  const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     Promise.all([
@@ -33,14 +38,16 @@ export default function SettlePage() {
       api.get<SimplifiedTransfer[]>("/api/balances/simplified"),
       api.get<Settlement[]>("/api/settlements"),
       api
-        .get<{ items: Expense[] }>("/api/expenses?limit=1&settled=false")
-        .then((r) => r.items.length > 0)
-        .catch(() => false),
-    ]).then(([u, t, s, outstanding]) => {
+        .get<{ items: Expense[]; nextCursor: string | null }>(
+          "/api/expenses?limit=100&settled=false",
+        )
+        .catch(() => ({ items: [] as Expense[], nextCursor: null })),
+    ]).then(([u, t, s, unpaid]) => {
       setUsers(u);
       setTransfers(t);
       setHistory(s);
-      setHasOutstanding(outstanding);
+      setOutstanding(unpaid.items);
+      setMoreOutstanding(unpaid.nextCursor !== null);
       // Keep whoever is already picked when this is a refresh.
       if (currentId) setFromId((prev) => prev || currentId);
     });
@@ -50,7 +57,14 @@ export default function SettlePage() {
     setFromId(t.from);
     setToId(t.to);
     setAmount((t.amount / 100).toFixed(2));
+    // The form is further down the page; bring it to the suggestion.
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
+
+  // Payments recorded without ticking items that haven't been settled yet.
+  const onAccountCents = history
+    .filter((s) => !s.settledAt)
+    .reduce((sum, s) => sum + s.amount, 0);
 
   const submit = async () => {
     setError(null);
@@ -108,7 +122,9 @@ export default function SettlePage() {
     <main className="flex-1 space-y-4 p-4">
       <header className="pt-2">
         <h1 className="text-2xl font-semibold">Settle up</h1>
-        <p className="text-sm text-neutral-600">Record a payment between housemates.</p>
+        <p className="text-sm text-neutral-600">
+          Pay off everything, or just the items you pick.
+        </p>
       </header>
 
       {transfers.length > 0 && (
@@ -152,13 +168,30 @@ export default function SettlePage() {
         </div>
       )}
 
+      <SettleItems
+        expenses={outstanding}
+        users={users}
+        currentId={currentId}
+        hasMore={moreOutstanding}
+        onAccountCents={onAccountCents}
+        onSettled={(res) =>
+          router.push(
+            res.closedPeriod
+              ? `/?settled=${res.settledExpenses}`
+              : `/?cleared=${res.settledExpenses}`,
+          )
+        }
+      />
+
       <form
-        className="card space-y-3 p-5"
+        ref={formRef}
+        className="card scroll-mt-4 space-y-3 p-5"
         onSubmit={(e) => {
           e.preventDefault();
           submit();
         }}
       >
+        <p className="text-sm font-medium text-neutral-700">Record a payment</p>
         <div>
           <p className="label">From (who paid)</p>
           <div className="flex flex-wrap gap-2">

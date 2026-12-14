@@ -122,20 +122,28 @@ export function SplitEditor({
 
   return (
     <div className="space-y-3">
-      <div>
-        <span className="label">Split</span>
-        <div className="flex flex-wrap gap-2">
-          {modes.map((m) => (
-            <button
-              key={m.key}
-              type="button"
-              className={clsx("chip", mode === m.key && "chip-active")}
-              onClick={() => onModeChange(m.key)}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
+      {/* Four equal segments, so the row never wraps or drifts out of line. */}
+      <div
+        role="group"
+        aria-label="How to split"
+        className="grid grid-cols-4 gap-1 rounded-lg bg-neutral-100 p-1"
+      >
+        {modes.map((m) => (
+          <button
+            key={m.key}
+            type="button"
+            aria-pressed={mode === m.key}
+            className={clsx(
+              "rounded-md py-1.5 text-sm transition-colors",
+              mode === m.key
+                ? "bg-white font-semibold text-neutral-900 shadow-sm"
+                : "text-neutral-600",
+            )}
+            onClick={() => onModeChange(m.key)}
+          >
+            {m.label}
+          </button>
+        ))}
       </div>
 
       <ul className="divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-white">
@@ -144,20 +152,22 @@ export function SplitEditor({
           if (!p) return null;
           const shareCents = shares[u.id];
           return (
-            <li key={u.id} className="flex items-center gap-3 p-3">
-              <input
-                type="checkbox"
-                checked={p.included}
-                onChange={(e) => updateParticipant(u.id, { included: e.target.checked })}
-                className="h-5 w-5"
-              />
-              <span className="flex-1 font-medium">{u.name}</span>
+            <li key={u.id} className="flex min-h-[3.25rem] items-center gap-3 px-3 py-2">
+              <label className="flex min-w-0 flex-1 items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={p.included}
+                  onChange={(e) => updateParticipant(u.id, { included: e.target.checked })}
+                  className="h-5 w-5 shrink-0 accent-brand"
+                />
+                <span className="truncate font-medium">{u.name}</span>
+              </label>
 
               {mode === "exact" && p.included && (
                 <div className="flex items-center gap-1">
                   <span className="text-neutral-500">$</span>
                   <input
-                    className="input w-24 py-1"
+                    className="input w-24 py-1 text-right"
                     type="number"
                     step="0.01"
                     min="0"
@@ -170,7 +180,7 @@ export function SplitEditor({
               {mode === "percent" && p.included && (
                 <div className="flex items-center gap-1">
                   <input
-                    className="input w-20 py-1"
+                    className="input w-16 py-1 text-center"
                     type="number"
                     step="0.01"
                     min="0"
@@ -184,7 +194,7 @@ export function SplitEditor({
               )}
               {mode === "shares" && p.included && (
                 <input
-                  className="input w-20 py-1"
+                  className="input w-16 py-1 text-center"
                   type="number"
                   step="1"
                   min="0"
@@ -194,7 +204,7 @@ export function SplitEditor({
                 />
               )}
 
-              <span className="w-20 text-right text-sm text-neutral-600">
+              <span className="w-[4.5rem] shrink-0 text-right text-sm tabular-nums text-neutral-600">
                 {p.included ? formatMoney(shareCents ?? 0) : "—"}
               </span>
             </li>
@@ -202,11 +212,8 @@ export function SplitEditor({
         })}
       </ul>
 
-      {error ? (
-        <p className="text-sm text-red-600">{error}</p>
-      ) : (
-        <p className="text-sm text-neutral-500">Shares add up correctly.</p>
-      )}
+      {/* Only speak up when something is wrong. */}
+      {error && <p className="text-sm text-red-600">{error}</p>}
     </div>
   );
 }

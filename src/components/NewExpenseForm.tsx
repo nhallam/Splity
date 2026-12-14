@@ -11,6 +11,7 @@ type Props = {
   onDirtyChange?: (dirty: boolean) => void;
   autoFocus?: boolean;
   actionsClassName?: string;
+  className?: string;
 };
 
 /**

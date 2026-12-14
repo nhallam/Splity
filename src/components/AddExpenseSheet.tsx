@@ -414,13 +414,15 @@ export function AddExpenseSheet() {
 
             <div
               ref={scrollerRef}
-              className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4"
+              className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pt-4"
             >
               <NewExpenseForm
                 key={formKey}
                 onSaved={handleSaved}
                 onDirtyChange={handleDirtyChange}
-                actionsClassName="sticky bottom-0 -mx-4 border-t border-neutral-200 bg-white px-4 pt-3 pb-[calc(0.75rem+var(--safe-bottom))]"
+                // Fill the sheet so the button sits at the bottom, in thumb reach.
+                className="flex-1"
+                actionsClassName="sticky bottom-0 -mx-4 mt-auto border-t border-neutral-200 bg-white px-4 pt-3 pb-[calc(0.75rem+var(--safe-bottom))]"
               />
             </div>
 

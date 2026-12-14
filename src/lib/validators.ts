@@ -95,6 +95,14 @@ export const createSettlementSchema = z
     path: ["toId"],
   });
 
+export const settleItemsSchema = z.object({
+  expenseIds: z
+    .array(z.string().min(1))
+    .min(1, "Pick at least one expense.")
+    .max(200)
+    .transform((ids) => [...new Set(ids)]),
+});
+
 export const expenseFilterSchema = z.object({
   categoryId: z.string().optional(),
   userId: z.string().optional(),

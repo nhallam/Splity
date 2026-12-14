@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { computeNetBalances, simplifyDebts } from "@/lib/balances";
+import {
+  computeNetBalances,
+  simplifyDebts,
+  transfersForExpenses,
+} from "@/lib/balances";
 import { splitEqual, splitByWeights, toCents } from "@/lib/money";
 
 describe("computeNetBalances", () => {
@@ -125,5 +129,78 @@ describe("money splits", () => {
     expect(toCents("10.00")).toBe(1000);
     expect(toCents("10.005")).toBe(1001);
     expect(toCents(3.33)).toBe(333);
+  });
+});
+
+describe("transfersForExpenses (settling specific items)", () => {
+  // Nick has 1 share, the couple has 2.
+  const paperTowels = {
+    payerId: "nick",
+    amount: 4800,
+    shares: [
+      { userId: "nick", amount: 1600 },
+      { userId: "couple", amount: 3200 },
+    ],
+  };
+  const taxi = {
+    payerId: "nick",
+    amount: 2460,
+    shares: [
+      { userId: "nick", amount: 820 },
+      { userId: "couple", amount: 1640 },
+    ],
+  };
+  const dinner = {
+    payerId: "couple",
+    amount: 9000,
+    shares: [
+      { userId: "nick", amount: 3000 },
+      { userId: "couple", amount: 6000 },
+    ],
+  };
+
+  it("adds up what is owed across the picked items only", () => {
+    expect(transfersForExpenses(["nick", "couple"], [paperTowels, taxi])).toEqual([
+      { from: "couple", to: "nick", amount: 4840 },
+    ]);
+  });
+
+  it("nets items paid by different people against each other", () => {
+    // Couple owes Nick 3200 for towels; Nick owes the couple 3000 for dinner.
+    expect(transfersForExpenses(["nick", "couple"], [paperTowels, dinner])).toEqual([
+      { from: "couple", to: "nick", amount: 200 },
+    ]);
+  });
+
+  it("returns nothing when the picked items cancel out", () => {
+    const mirror = {
+      payerId: "couple",
+      amount: 4800,
+      shares: [
+        { userId: "nick", amount: 3200 },
+        { userId: "couple", amount: 1600 },
+      ],
+    };
+    expect(transfersForExpenses(["nick", "couple"], [paperTowels, mirror])).toEqual([]);
+  });
+
+  it("returns nothing for an expense someone paid only for themselves", () => {
+    const solo = { payerId: "nick", amount: 500, shares: [{ userId: "nick", amount: 500 }] };
+    expect(transfersForExpenses(["nick", "couple"], [solo])).toEqual([]);
+  });
+
+  it("handles three housemates with one payment each way at most", () => {
+    const groceries = {
+      payerId: "a",
+      amount: 3000,
+      shares: [
+        { userId: "a", amount: 1000 },
+        { userId: "b", amount: 1000 },
+        { userId: "c", amount: 1000 },
+      ],
+    };
+    const transfers = transfersForExpenses(["a", "b", "c"], [groceries]);
+    expect(transfers).toHaveLength(2);
+    expect(transfers.every((t) => t.to === "a" && t.amount === 1000)).toBe(true);
   });
 });

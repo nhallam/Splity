@@ -33,6 +33,23 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* The big amount field: no stepper arrows, it is typed, not nudged. */
+.amount-input {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.amount-input::-webkit-outer-spin-button,
+.amount-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* iOS draws date fields at their own size and ignores the box they are in
+   unless told otherwise; keep the value centred inside ours. */
+.date-input::-webkit-date-and-time-value {
+  text-align: center;
+}
+
 @layer components {
   .app-shell {
     padding-top: var(--safe-top);
