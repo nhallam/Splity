@@ -4,6 +4,7 @@ import {
   periodClosedNotification,
   settlementNotification,
   itemsSettledNotification,
+  settlementUndoneNotification,
 } from "@/lib/notifications";
 import { isAllowedPushEndpoint } from "@/lib/push-endpoints";
 
@@ -164,5 +165,38 @@ describe("itemsSettledNotification", () => {
     expect(itemsSettledNotification(base, "nick", "1").tag).not.toBe(
       itemsSettledNotification(base, "nick", "2").tag,
     );
+  });
+});
+
+describe("settlementUndoneNotification", () => {
+  it("names the amount and how many expenses reopened", () => {
+    const n = settlementUndoneNotification(
+      { amount: 4840, currency: "USD", reopenedExpenses: 2 },
+      "1",
+    );
+    expect(n.title).toBe("Payment undone · $48.40");
+    expect(n.body).toBe("2 expenses are back to unpaid.");
+  });
+
+  it("uses the singular for one expense", () => {
+    expect(
+      settlementUndoneNotification({ amount: 1000, currency: "USD", reopenedExpenses: 1 }, "1")
+        .body,
+    ).toBe("1 expense is back to unpaid.");
+  });
+
+  it("covers a settle-up that had no payment", () => {
+    const n = settlementUndoneNotification(
+      { amount: 0, currency: "USD", reopenedExpenses: 3 },
+      "1",
+    );
+    expect(n.title).toBe("Settle-up undone");
+  });
+
+  it("covers a loose payment that settled nothing", () => {
+    expect(
+      settlementUndoneNotification({ amount: 1000, currency: "USD", reopenedExpenses: 0 }, "1")
+        .body,
+    ).toBe("It no longer counts toward the balance.");
   });
 });

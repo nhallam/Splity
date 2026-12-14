@@ -7,16 +7,12 @@ import { useCurrentHouseholdId } from "@/lib/identity";
 import { useDataVersion } from "@/lib/data-events";
 import { BalanceSummary } from "@/components/BalanceSummary";
 import { ExpenseList } from "@/components/ExpenseList";
+import { FlashBanner } from "@/components/FlashBanner";
 import { ThisMonthsBills } from "@/components/ThisMonthsBills";
 import type { Expense, Household } from "@/types";
 
 export default function HomePage() {
   const [expenses, setExpenses] = useState<Expense[] | null>(null);
-  const [settledBanner, setSettledBanner] = useState<{
-    count: number;
-    /** True when the whole balance was settled, not just picked items. */
-    everything: boolean;
-  } | null>(null);
   const [householdId] = useCurrentHouseholdId();
   const dataVersion = useDataVersion();
   const [households, setHouseholds] = useState<Household[] | null>(null);
@@ -42,18 +38,6 @@ export default function HomePage() {
       .catch(() => setExpenses([]));
   }, [dataVersion]);
 
-  useEffect(() => {
-    // One-time note after a settle-up redirects here: ?settled=N when the
-    // whole balance was cleared, ?cleared=N when only picked items were.
-    const params = new URLSearchParams(window.location.search);
-    const everything = params.has("settled");
-    const n = Number(params.get(everything ? "settled" : "cleared"));
-    if (Number.isInteger(n) && n > 0) {
-      setSettledBanner({ count: n, everything });
-      window.history.replaceState(null, "", "/");
-    }
-  }, []);
-
   return (
     <main className="flex-1">
       <header className="bg-white px-4 pb-1 pt-4">
@@ -63,13 +47,7 @@ export default function HomePage() {
       <BalanceSummary />
 
       <div className="space-y-6 p-4">
-        {settledBanner !== null && (
-          <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-            {settledBanner.everything ? "🎉 All settled up — " : "✓ "}
-            {settledBanner.count} expense{settledBanner.count === 1 ? "" : "s"} marked
-            as paid.
-          </div>
-        )}
+        <FlashBanner />
 
         <ThisMonthsBills />
 

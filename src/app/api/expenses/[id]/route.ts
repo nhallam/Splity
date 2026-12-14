@@ -62,8 +62,12 @@ export async function PATCH(req: Request, { params }: Ctx) {
 export async function DELETE(_req: Request, { params }: Ctx) {
   try {
     const { id } = await params;
-    await prisma.expense.delete({ where: { id } });
-    return NextResponse.json({ ok: true });
+    // Hand back what was deleted so the app can offer to put it back.
+    const expense = await prisma.expense.delete({
+      where: { id },
+      include: { shares: { select: { userId: true, amount: true } } },
+    });
+    return NextResponse.json({ ok: true, expense });
   } catch {
     return jsonError("Failed to delete expense.", 500);
   }

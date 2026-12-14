@@ -11,6 +11,7 @@ import type { Expense, User } from "@/types";
 export type ItemsSettledResult = {
   settledExpenses: number;
   closedPeriod: boolean;
+  undo: { settlementIds: string[]; stamps: string[] };
 };
 
 type Props = {

@@ -74,8 +74,9 @@ export async function POST(req: Request) {
 
         // These payments exist only to pay off the picked items, so they are
         // settled from the start rather than sitting as credit on account.
+        const settlementIds: string[] = [];
         for (const t of transfers) {
-          await tx.settlement.create({
+          const created = await tx.settlement.create({
             data: {
               fromId: t.from,
               toId: t.to,
@@ -85,9 +86,11 @@ export async function POST(req: Request) {
               note,
               settledAt: now,
             },
+            select: { id: true },
           });
+          settlementIds.push(created.id);
         }
-        return { labels, currency, transfers };
+        return { labels, currency, transfers, settlementIds };
       });
     } catch (e) {
       if (e instanceof StaleSelection) return jsonError(STALE_MESSAGE, 409);
@@ -130,6 +133,11 @@ export async function POST(req: Request) {
         settledAt: now.toISOString(),
         transfers,
         closedPeriod: closed !== null,
+        // Everything needed to reverse this exact action.
+        undo: {
+          settlementIds: result.settlementIds,
+          stamps: [now.toISOString(), ...(closed ? [closed.settledAt] : [])],
+        },
       },
       { status: 201 },
     );

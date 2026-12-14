@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { api } from "@/lib/api-client";
 import { useCurrentUserId } from "@/lib/identity";
-import { useDataVersion } from "@/lib/data-events";
+import { notifyDataChanged, useDataVersion } from "@/lib/data-events";
+import { runUndo, setFlash, type UndoAction } from "@/lib/undo";
 import { toCents, formatMoney } from "@/lib/money";
 import { formatDate, todayISO } from "@/lib/format";
 import { SettleItems } from "@/components/SettleItems";
@@ -31,6 +32,45 @@ export default function SettlePage() {
   const [moreOutstanding, setMoreOutstanding] = useState(false);
   const hasOutstanding = outstanding.length > 0;
   const formRef = useRef<HTMLFormElement>(null);
+
+  // Undoing a payment from the history list: which one is being asked about,
+  // and what happened last.
+  const [undoAsk, setUndoAsk] = useState<string | null>(null);
+  const [undoBusy, setUndoBusy] = useState(false);
+  const [undoNote, setUndoNote] = useState<{ ok: boolean; text: string } | null>(null);
+
+  /** Go Home and say what happened there, with a way to take it back. */
+  const finish = (count: number, everything: boolean, undo: UndoAction) => {
+    const expenses = `${count} expense${count === 1 ? "" : "s"} marked as paid.`;
+    setFlash({
+      message: everything
+        ? `🎉 All settled up — ${expenses}`
+        : count > 0
+          ? `✓ ${expenses}`
+          : "✓ Payment recorded.",
+      undo,
+    });
+    router.push("/");
+  };
+
+  const undoPayment = async (id: string) => {
+    setUndoBusy(true);
+    setUndoNote(null);
+    try {
+      await runUndo({ kind: "settlement", settlementIds: [id], stamps: [] });
+      setUndoNote({ ok: true, text: "Payment removed." });
+    } catch (e) {
+      setUndoNote({
+        ok: false,
+        text: e instanceof Error ? e.message : "Couldn't undo that.",
+      });
+      // Someone else may have undone it already; show the current list.
+      notifyDataChanged();
+    } finally {
+      setUndoBusy(false);
+      setUndoAsk(null);
+    }
+  };
 
   useEffect(() => {
     Promise.all([
@@ -80,7 +120,11 @@ export default function SettlePage() {
 
     setSubmitting(true);
     try {
-      const res = await api.post<{ closedPeriod?: boolean; settledExpenses?: number }>(
+      const res = await api.post<{
+        closedPeriod?: boolean;
+        settledExpenses?: number;
+        undo: { settlementIds: string[]; stamps: string[] };
+      }>(
         "/api/settlements",
         {
           fromId,
@@ -91,10 +135,10 @@ export default function SettlePage() {
           note: note || null,
         },
       );
-      router.push(
-        res.closedPeriod && res.settledExpenses
-          ? `/?settled=${res.settledExpenses}`
-          : "/",
+      finish(
+        res.closedPeriod ? (res.settledExpenses ?? 0) : 0,
+        Boolean(res.closedPeriod && res.settledExpenses),
+        { kind: "settlement", ...res.undo },
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to record payment.");
@@ -107,11 +151,14 @@ export default function SettlePage() {
     setError(null);
     setSubmitting(true);
     try {
-      const res = await api.post<{ settledExpenses: number }>(
-        "/api/settlements/close",
-        {},
-      );
-      router.push(res.settledExpenses ? `/?settled=${res.settledExpenses}` : "/");
+      const res = await api.post<{
+        settledExpenses: number;
+        undo: { settlementIds: string[]; stamps: string[] };
+      }>("/api/settlements/close", {});
+      finish(res.settledExpenses, res.settledExpenses > 0, {
+        kind: "settlement",
+        ...res.undo,
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to settle.");
       setSubmitting(false);
@@ -175,11 +222,10 @@ export default function SettlePage() {
         hasMore={moreOutstanding}
         onAccountCents={onAccountCents}
         onSettled={(res) =>
-          router.push(
-            res.closedPeriod
-              ? `/?settled=${res.settledExpenses}`
-              : `/?cleared=${res.settledExpenses}`,
-          )
+          finish(res.settledExpenses, res.closedPeriod, {
+            kind: "settlement",
+            ...res.undo,
+          })
         }
       />
 
@@ -274,25 +320,79 @@ export default function SettlePage() {
       {history.length > 0 && (
         <section>
           <h2 className="mb-2 text-lg font-semibold">Payment history</h2>
+          {undoNote && (
+            <p
+              role="status"
+              className={clsx(
+                "mb-2 text-sm",
+                undoNote.ok ? "text-neutral-600" : "text-red-600",
+              )}
+            >
+              {undoNote.text}
+            </p>
+          )}
           <ul className="space-y-2">
             {history.map((s) => (
-              <li
-                key={s.id}
-                className={
-                  "card flex items-center justify-between p-4" +
-                  (s.settledAt ? " opacity-60" : "")
-                }
-              >
-                <div>
-                  <p className="font-medium">
-                    {s.from?.name ?? "?"} → {s.to?.name ?? "?"}
-                  </p>
-                  <p className="text-xs text-neutral-500">
-                    {formatDate(s.date)}
-                    {s.note ? ` · ${s.note}` : ""}
+              <li key={s.id} className="card p-4">
+                <div
+                  className={clsx(
+                    "flex items-center justify-between gap-3",
+                    s.settledAt && "opacity-60",
+                  )}
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium">
+                      {s.from?.name ?? "?"} → {s.to?.name ?? "?"}
+                    </p>
+                    <p className="text-xs text-neutral-500">
+                      {formatDate(s.date)}
+                      {s.note ? ` · ${s.note}` : ""}
+                    </p>
+                  </div>
+                  <p className="shrink-0 font-semibold">
+                    {formatMoney(s.amount, s.currency)}
                   </p>
                 </div>
-                <p className="font-semibold">{formatMoney(s.amount, s.currency)}</p>
+                {undoAsk === s.id ? (
+                  <div className="mt-3 border-t border-neutral-100 pt-3">
+                    <p className="text-sm text-neutral-700">
+                      {s.settledAt
+                        ? "Remove this payment? Whatever it settled goes back to unpaid."
+                        : "Remove this payment?"}
+                    </p>
+                    <div className="mt-2 flex gap-2">
+                      <button
+                        type="button"
+                        className="btn-secondary flex-1"
+                        disabled={undoBusy}
+                        onClick={() => setUndoAsk(null)}
+                      >
+                        Keep it
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-danger flex-1"
+                        disabled={undoBusy}
+                        onClick={() => undoPayment(s.id)}
+                      >
+                        {undoBusy ? "Undoing…" : "Undo payment"}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-1 text-right">
+                    <button
+                      type="button"
+                      className="btn-ghost -mb-2 -mr-2 px-2 py-1 text-xs"
+                      onClick={() => {
+                        setUndoNote(null);
+                        setUndoAsk(s.id);
+                      }}
+                    >
+                      Undo
+                    </button>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
